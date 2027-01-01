@@ -2,6 +2,8 @@
 export const SERVICE_NAME = '기숙사 팟' // 서비스 이름이 정해지면 여기와 index.html의 title을 바꿉니다.
 export const USE_MOCK = import.meta.env.VITE_USE_MOCK === 'true'
 
+export const SAMPLE_CAPTURE = USE_MOCK && import.meta.env.VITE_CAPTURE_API !== 'true' // 캡처를 AI 대신 예시로 채움
+
 export const KINDS = { BUY: '공동구매', FOOD: '배달 음식', WASH: '세탁·건조', ETC: '기타' }
 export const LIMIT_HOURS = { BUY: 24, FOOD: 168, WASH: 24, ETC: 24 } // 최대 모집 시간
 export const CATEGORIES = ['생활용품', '식품·음료', '세제·위생', '전자·문구', '기타']

@@ -2,10 +2,9 @@ import { useState } from 'react'
 import { Link, useLocation } from 'react-router'
 import { api } from '../api'
 import { useAuth } from '../auth'
-import { USE_MOCK } from '../config'
 import { won } from '../format'
 import { useAction } from '../hooks'
-import { CATALOG, productUrl } from '../mock/seed'
+import DaisoCart from './DaisoCart'
 import { scopeName } from './PotCard'
 import { Field, Stepper } from './ui'
 
@@ -64,64 +63,5 @@ function BuyForm({ pot, busy, run }) {
         <button className="go wide" disabled={busy || !total}>{total ? '참여하기' : single ? '수량을 골라 주세요' : '상품을 담아 주세요'}</button>
       </form>
     </Box>
-  )
-}
-
-// 다이소몰 링크를 붙여 넣으면 서버가 이름과 가격을 읽어 옵니다.
-function DaisoCart({ cart, setCart }) {
-  const [url, setUrl] = useState('')
-  const [manual, setManual] = useState(null) // 서버가 읽지 못했을 때만 { name, price }
-  const [error, setError] = useState('')
-  const [busy, setBusy] = useState(false)
-
-  const add = async (link, extra) => {
-    setBusy(true)
-    setError('')
-    try {
-      const product = await api.lookupProduct({ url: link, ...extra })
-      setCart((old) => old.some((i) => i.pdNo === product.pdNo)
-        ? old.map((i) => (i.pdNo === product.pdNo ? { ...i, quantity: Math.min(99, i.quantity + 1) } : i))
-        : [...old, { ...product, quantity: 1 }])
-      setUrl('')
-      setManual(null)
-    } catch (e) {
-      if (e.code === 'PRODUCT_FETCH_FAILED') setManual({ name: '', price: '' })
-      setError(e.message)
-    }
-    setBusy(false)
-  }
-  const change = (pdNo, quantity) =>
-    setCart((old) => (quantity ? old.map((i) => (i.pdNo === pdNo ? { ...i, quantity } : i)) : old.filter((i) => i.pdNo !== pdNo)))
-
-  return (
-    <>
-      <form onSubmit={(e) => { e.preventDefault(); add(url, manual && { name: manual.name, price: Number(manual.price) }) }}>
-        <Field label="다이소몰 상품 링크" type="url" required placeholder="https://www.daisomall.co.kr/…pdNo=" value={url} error={error}
-          onChange={(e) => { setUrl(e.target.value); setManual(null); setError('') }} hint="상품 페이지 주소를 복사해 붙여 넣어요." />
-        {manual && (
-          <div className="two">
-            <Field label="상품 이름" required maxLength="200" value={manual.name} onChange={(e) => setManual({ ...manual, name: e.target.value })} />
-            <Field label="가격(원)" type="number" required min="1" max="100000" value={manual.price} onChange={(e) => setManual({ ...manual, price: e.target.value })} />
-          </div>
-        )}
-        <button disabled={busy}>{busy ? '읽는 중이에요' : '담기'}</button>
-      </form>
-      {USE_MOCK && (
-        <div className="chips" role="group" aria-label="체험용 상품">
-          {CATALOG.map((p) => <button key={p.pdNo} type="button" disabled={busy} onClick={() => add(productUrl(p.pdNo))}>{p.name}</button>)}
-        </div>
-      )}
-      <div>
-        {cart.map((i) => (
-          <div className="li" key={i.pdNo}>
-            <span className="item">
-              {i.imageUrl && <img className="thumb" src={i.imageUrl} alt="" />}
-              <span>{i.name}<br /><small>{won(i.price)}{i.isManual && ' · 직접 적은 가격'}</small></span>
-            </span>
-            <Stepper label={i.name} value={i.quantity} onChange={(n) => change(i.pdNo, n)} />
-          </div>
-        ))}
-      </div>
-    </>
   )
 }

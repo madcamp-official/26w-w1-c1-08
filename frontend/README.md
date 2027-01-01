@@ -19,6 +19,8 @@ npm run dev
 - `VITE_USE_MOCK=true`: 백엔드 없이 `src/mock/server.js`가 API를 흉내 냅니다. 데이터는 브라우저에만 저장됩니다.
 - `VITE_USE_MOCK=false`: 진짜 백엔드를 부릅니다. 개발 중에는 `vite.config.js`가 `/api` 요청을 `http://localhost:3000`으로 넘깁니다.
 
+- `VITE_CAPTURE_API=true`: 체험 모드에서도 장바구니 캡처와 상품 링크, 번호는 `capture-server`가 처리합니다. 그래서 `capture-server`도 켜야 합니다. `false`면 예시만 나옵니다.
+
 값을 바꾼 뒤에는 `npm run dev`를 다시 실행합니다.
 
 ## 폴더
@@ -41,6 +43,8 @@ npm run dev
 - **팟 상세**에는 `members [member]`가 더 있습니다.
 - **member**: `id, user {id, nickname}`. 본인과 총대에게는 `items [{pdNo, name, unitPrice, quantity}], amount, quantity, paymentStatus, shippingShare, shippingStatus, refundAccount, refundedAt`도 줍니다.
 - **product**: `pdNo, name, price, imageUrl, isManual`
+- **캡처 결과**(`POST /api/products/capture`): `items [{name, price(못 읽으면 null), quantity, needsCheck}]`
+- **번호 없는 상품**: `POST /api/products/lookup`에 `{name, price}`만 보내면 백엔드가 `c`로 시작하는 `pdNo`를 만들어 줍니다. 이름과 가격이 같으면 같은 번호를 줍니다.
 - **주문 목록**: `pdNo, name, unitPrice, quantity, amount, carted`
 - **환불 목록**: `memberId, user, amount, refundAccount, refundedAt`
 - **message**: `id, user, body, createdAt`. **question**은 여기에 `answer(없으면 null)`가 더 있습니다.
