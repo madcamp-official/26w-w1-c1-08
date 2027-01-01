@@ -21,11 +21,26 @@
 - `gemini-3.8-flash`가 붐비면(503) `gemini-3.5-flash-lite`로 한 번 더 읽습니다. 모델은 `.env`의 `CAPTURE_MODEL`과 `CAPTURE_BACKUP_MODEL`로 바꿉니다.
 - 서버를 켠 터미널에 `캡처 읽기 시작`, `완료`, `실패`와 걸린 시간이 나옵니다.
 
+## Vercel에 올리기
+
+같은 코드가 내 컴퓨터(`server.js`)와 Vercel(`api/products/[action].js`)에서 모두 돌아갑니다. 공통 처리는 `app.js`에 있습니다.
+
+```bash
+npx vercel link                                            # 새 프로젝트 이름: dorm-pot-capture
+npx vercel env add GEMINI_API_KEY --environment production
+npx vercel --prod
+```
+
+- 아직 로그인 확인이 없어 주소를 아는 사람은 누구나 부를 수 있습니다. 결제를 연결하지 않은 Gemini 키를 쓰고, 백엔드 로그인이 생기면 로그인한 사람만 부르게 바꿉니다.
+- 나온 주소가 `https://dorm-pot-capture.vercel.app`이 아니면 `frontend/vercel.json`의 주소를 바꾸고 프론트를 다시 올립니다.
+- 환경 변수를 바꾼 뒤에는 `npx vercel --prod`를 다시 실행해야 적용됩니다.
+- `CAPTURE_DAILY_LIMIT`은 Vercel에서 정확하지 않습니다. 서버가 여러 개 뜨거나 다시 켜지면 횟수를 새로 셉니다.
+
 ## API
 
 `POST /api/products/capture`
 
-- 보내는 값: `{ "images": [{ "type": "image/jpeg", "data": "base64" }] }` (1~8장)
+- 보내는 값: `{ "images": [{ "type": "image/jpeg", "data": "base64" }] }` (1~8장, 모두 합쳐 4.5MB까지).
 - 받는 값: `{ "items": [{ "name": "상품", "price": 2000, "quantity": 3, "needsCheck": false }] }`
 - `needsCheck`는 읽지 못한 값이 있거나 `가격 × 수량`이 총 금액과 다르면 `true`입니다. 가격을 읽지 못하면 `price`가 `null`입니다.
 

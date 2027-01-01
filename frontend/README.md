@@ -23,6 +23,17 @@ npm run dev
 
 값을 바꾼 뒤에는 `npm run dev`를 다시 실행합니다.
 
+## Vercel에 올려 보기
+
+`vercel.json`은 체험 모드로 빌드합니다. 로그인과 팟은 가짜 API로 움직이고, 캡처와 상품 정보(`/api/products/*`)만 따로 올린 `capture-server`로 보냅니다. `capture-server`를 먼저 올려야 합니다.
+
+```bash
+cd frontend
+npx vercel --prod
+```
+
+백엔드가 준비되면 `vercel.json`의 `buildCommand`를 지우고, Vercel의 환경 변수에 진짜 값을 넣습니다. `VITE_`로 시작하는 값은 누구나 볼 수 있으니 비밀 키를 넣지 않습니다.
+
 ## 폴더
 
 | 경로 | 하는 일 |

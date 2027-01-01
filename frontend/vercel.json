@@ -1,0 +1,15 @@
+{
+  "$schema": "https://openapi.vercel.sh/vercel.json",
+  "framework": "vite",
+  "buildCommand": "VITE_USE_MOCK=true VITE_CAPTURE_API=true npm run build",
+  "rewrites": [
+    {
+      "source": "/api/products/:path*",
+      "destination": "https://dorm-pot-capture.vercel.app/api/products/:path*"
+    },
+    {
+      "source": "/((?!api/).*)",
+      "destination": "/index.html"
+    }
+  ]
+}

@@ -1,9 +1,10 @@
 // 캡처를 AI가 읽기 좋은 크기로 바꿉니다. 세로로 긴 캡처는 글자가 작아지지 않게 겹쳐서 자릅니다.
 const WIDTH = 1280
 export const MAX_SLICES = 8
+const MAX_TOTAL = 4_000_000 // 배포한 서버가 한 번에 받는 크기(4.5MB)보다 조금 작게 보냅니다.
 
 export async function toSlices(files) {
-  const slices = []
+  const slices = [] // 잘라 낸 그림(canvas)
   for (const file of files) {
     const image = await createImageBitmap(file)
     const scale = Math.min(1, WIDTH / image.width)
@@ -19,9 +20,13 @@ export async function toSlices(files) {
       context.fillStyle = '#fff'
       context.fillRect(0, 0, width, height)
       context.drawImage(image, 0, -top, width, full)
-      slices.push({ type: 'image/jpeg', data: canvas.toDataURL('image/jpeg', 0.9).split(',')[1] })
+      slices.push(canvas)
     }
     image.close()
   }
-  return slices
+  for (const quality of [0.9, 0.75, 0.6]) { // 너무 크면 화질을 조금씩 낮춥니다.
+    const images = slices.map((canvas) => ({ type: 'image/jpeg', data: canvas.toDataURL('image/jpeg', quality).split(',')[1] }))
+    if (images.reduce((sum, i) => sum + i.data.length, 0) <= MAX_TOTAL) return images
+  }
+  throw new Error('캡처가 너무 커요. 나눠서 올려 주세요.')
 }
