@@ -1,29 +1,10 @@
 import { Router } from 'express'
 import { pool } from '../db.js'
 import { createSupabase } from '../supabase.js'
+import { clearLoginCookies, fail, setLoginCookies } from '../utils.js'
+import { requireAuth } from '../middleware/requireAuth.js'
 
 const router = Router()
-
-const fail = (res, status, code, message) =>
-  res.status(status).json({ error: { code, message } })
-
-const cookieOptions = {
-  httpOnly: true,
-  sameSite: 'lax',
-  secure: process.env.NODE_ENV === 'production',
-  path: '/',
-}
-
-function setLoginCookies(res, session) {
-  res.cookie('access_token', session.access_token, {
-    ...cookieOptions,
-    maxAge: session.expires_in * 1000,
-  })
-  res.cookie('refresh_token', session.refresh_token, {
-    ...cookieOptions,
-    maxAge: 30 * 24 * 60 * 60 * 1000,
-  })
-}
 
 //  api/auth/send-code
 
@@ -178,6 +159,16 @@ router.post('/login', async (req, res) => {
   }
   setLoginCookies(res, data.session)
   res.json({ user: rows[0] })
+})
+
+
+//  api/auth/logout
+
+router.post('/logout', requireAuth, async (req, res) => {
+  clearLoginCookies(res)
+  const { error } = await req.supabase.auth.signOut({ scope: 'local' })
+  if (error) throw error
+  res.json({ ok: true })
 })
 
 

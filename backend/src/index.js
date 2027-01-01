@@ -2,6 +2,7 @@ import cookieParser from 'cookie-parser'
 import authRouter from './routes/auth.js'
 import express from 'express'
 import { pool } from './db.js'
+import meRouter from './routes/me.js'
 
 const app = express()        // 서버 앱 만들기
 app.use(express.json())      // 요청에 담긴 JSON을 읽을 수 있게 하기
@@ -29,6 +30,9 @@ app.get('/api/dorms', async (req, res) => {
 
 //    /api/auth
 app.use('/api/auth', authRouter)
+
+//    /api/me
+app.use('/api/me', meRouter)
 
 
 //  공통 에러처리
