@@ -1,9 +1,11 @@
+import cookieParser from 'cookie-parser'
+import authRouter from './routes/auth.js'
 import express from 'express'
 import { pool } from './db.js'
 
 const app = express()        // 서버 앱 만들기
 app.use(express.json())      // 요청에 담긴 JSON을 읽을 수 있게 하기
-
+app.use(cookieParser())
 app.get('/api/health', (req, res) => {
   res.json({ ok: true })
 })
@@ -19,10 +21,14 @@ app.get('/api/dorms', async (req, res) => {
     FROM dorms d
     JOIN zones z ON z.id = d.zone_id
     JOIN schools s ON s.id = z.school_id
-    ORDER BY d.id
+    ORDER BY s.id, z.id, d.name
   `)
   res.json({ dorms: rows })
 })
+
+
+
+app.use('/api/auth', authRouter)
 
 
 //  공통 에러처리
@@ -31,6 +37,9 @@ app.use((req, res) => {
 })
 
 app.use((err, req, res, next) => {
+  if (err.type === 'entity.parse.failed') {
+    return res.status(400).json({ error: { code: 'INVALID_JSON', message: '요청 형식이 올바르지 않아요.' } })
+  }
   console.error(err)
   res.status(500).json({ error: { code: 'INTERNAL_ERROR', message: '서버에 문제가 생겼어요.' } })
 })
