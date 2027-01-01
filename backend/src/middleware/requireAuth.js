@@ -1,4 +1,4 @@
-import { pool } from '../db.js'
+import { findUser } from '../users.js'
 import { createSupabase } from '../supabase.js'
 import { fail, setLoginCookies } from '../utils.js'
 
@@ -25,24 +25,13 @@ export async function requireAuth(req, res, next) {
   }
 
   // 4) 회원 정보 찾기
-  const { rows } = await pool.query(
-    `SELECT u.id, u.email, u.nickname,
-            d.id AS "dormId", d.name AS "dormName",
-            z.id AS "zoneId", z.name AS "zoneName",
-            s.id AS "schoolId", s.name AS "schoolName"
-     FROM users u
-     JOIN dorms d ON d.id = u.dorm_id
-     JOIN zones z ON z.id = d.zone_id
-     JOIN schools s ON s.id = z.school_id
-     WHERE u.id = $1`,
-    [data.user.id],
-  )
-  if (rows.length === 0) {
+  const user = await findUser(data.user.id)
+  if (!user) {
     return fail(res, 403, 'FORBIDDEN', '가입을 먼저 마쳐 주세요.')
   }
 
   // 5) 다음 함수로 넘기기
-  req.user = rows[0]
+  req.user = user
   req.supabase = supabase
   next()
 }
