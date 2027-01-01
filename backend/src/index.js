@@ -1,9 +1,12 @@
+import cookieParser from 'cookie-parser'
+import authRouter from './routes/auth.js'
 import express from 'express'
 import { pool } from './db.js'
+import meRouter from './routes/me.js'
 
 const app = express()        // 서버 앱 만들기
 app.use(express.json())      // 요청에 담긴 JSON을 읽을 수 있게 하기
-
+app.use(cookieParser())
 app.get('/api/health', (req, res) => {
   res.json({ ok: true })
 })
@@ -13,20 +16,37 @@ app.get('/api/health', (req, res) => {
 
 //      /api/dorms
 app.get('/api/dorms', async (req, res) => {
-  const zones = await pool.query('SELECT id, name FROM zones ORDER BY id')
-  const dorms = await pool.query('SELECT id, zone_id, name FROM dorms ORDER BY id')
-
-  const result = zones.rows.map((zone) => ({
-    id: zone.id,
-    name: zone.name,
-    dorms: dorms.rows
-      .filter((dorm) => dorm.zone_id === zone.id)
-      .map((dorm) => ({ id: dorm.id, name: dorm.name })),
-  }))
-
-  res.json(result)
+  const { rows } = await pool.query(`
+    SELECT d.id, d.name, z.id AS "zoneId", z.name AS "zoneName",
+           s.id AS "schoolId", s.name AS "schoolName"
+    FROM dorms d
+    JOIN zones z ON z.id = d.zone_id
+    JOIN schools s ON s.id = z.school_id
+    ORDER BY s.id, z.id, d.name
+  `)
+  res.json({ dorms: rows })
 })
 
+
+//    /api/auth
+app.use('/api/auth', authRouter)
+
+//    /api/me
+app.use('/api/me', meRouter)
+
+
+//  공통 에러처리
+app.use((req, res) => {
+  res.status(404).json({ error: { code: 'NOT_FOUND', message: '없는 주소예요.' } })
+})
+
+app.use((err, req, res, next) => {
+  if (err.type === 'entity.parse.failed') {
+    return res.status(400).json({ error: { code: 'INVALID_JSON', message: '요청 형식이 올바르지 않아요.' } })
+  }
+  console.error(err)
+  res.status(500).json({ error: { code: 'INTERNAL_ERROR', message: '서버에 문제가 생겼어요.' } })
+})
 
 app.listen(3000, () => {
   console.log('서버 실행 중: http://localhost:3000')
