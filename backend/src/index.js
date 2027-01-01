@@ -13,20 +13,27 @@ app.get('/api/health', (req, res) => {
 
 //      /api/dorms
 app.get('/api/dorms', async (req, res) => {
-  const zones = await pool.query('SELECT id, name FROM zones ORDER BY id')
-  const dorms = await pool.query('SELECT id, zone_id, name FROM dorms ORDER BY id')
-
-  const result = zones.rows.map((zone) => ({
-    id: zone.id,
-    name: zone.name,
-    dorms: dorms.rows
-      .filter((dorm) => dorm.zone_id === zone.id)
-      .map((dorm) => ({ id: dorm.id, name: dorm.name })),
-  }))
-
-  res.json(result)
+  const { rows } = await pool.query(`
+    SELECT d.id, d.name, z.id AS "zoneId", z.name AS "zoneName",
+           s.id AS "schoolId", s.name AS "schoolName"
+    FROM dorms d
+    JOIN zones z ON z.id = d.zone_id
+    JOIN schools s ON s.id = z.school_id
+    ORDER BY d.id
+  `)
+  res.json({ dorms: rows })
 })
 
+
+//  공통 에러처리
+app.use((req, res) => {
+  res.status(404).json({ error: { code: 'NOT_FOUND', message: '없는 주소예요.' } })
+})
+
+app.use((err, req, res, next) => {
+  console.error(err)
+  res.status(500).json({ error: { code: 'INTERNAL_ERROR', message: '서버에 문제가 생겼어요.' } })
+})
 
 app.listen(3000, () => {
   console.log('서버 실행 중: http://localhost:3000')

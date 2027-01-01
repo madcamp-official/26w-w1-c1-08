@@ -1,0 +1,22 @@
+CREATE TABLE schools (
+  id           SERIAL PRIMARY KEY,
+  name         VARCHAR(60)  NOT NULL,
+  email_domain VARCHAR(100) UNIQUE NOT NULL
+);
+
+CREATE TABLE zones (
+  id        SERIAL PRIMARY KEY,
+  school_id INT NOT NULL REFERENCES schools(id),
+  name      VARCHAR(40) NOT NULL
+);
+
+CREATE TABLE dorms (
+  id      SERIAL PRIMARY KEY,
+  zone_id INT NOT NULL REFERENCES zones(id),
+  name    VARCHAR(60) NOT NULL
+);
+
+ALTER TABLE schools ENABLE ROW LEVEL SECURITY;
+ALTER TABLE zones ENABLE ROW LEVEL SECURITY;
+ALTER TABLE dorms ENABLE ROW LEVEL SECURITY;
+
