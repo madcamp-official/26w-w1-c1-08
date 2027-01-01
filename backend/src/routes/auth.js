@@ -25,6 +25,8 @@ function setLoginCookies(res, session) {
   })
 }
 
+//  api/auth/send-code
+
 router.post('/send-code', async (req, res) => {
   const email = String(req.body?.email ?? '').trim().toLowerCase()
   const [name, domain] = email.split('@')
@@ -46,6 +48,9 @@ router.post('/send-code', async (req, res) => {
 
   res.json({ ok: true })
 })
+
+
+//  api/auth/verify-code
 
 router.post('/verify-code', async (req, res) => {
   const email = String(req.body?.email ?? '').trim().toLowerCase()
@@ -71,6 +76,8 @@ router.post('/verify-code', async (req, res) => {
   setLoginCookies(res, data.session)
   res.json({ verified: true })
 })
+
+//  api/auth/signup
 
 router.post('/signup', async (req, res) => {
   // 1) 쿠키로 본인 확인
@@ -146,5 +153,34 @@ router.post('/signup', async (req, res) => {
     return fail(res, 409, 'CONFLICT', message)
   }
 })
+
+
+//  api/auth/login
+router.post('/login', async (req, res) => {
+  const email = String(req.body?.email ?? '').trim().toLowerCase()
+  const password = String(req.body?.password ?? '')
+  const { data, error } = await createSupabase().auth.signInWithPassword({ email, password })
+  
+  if (error?.status === 429) {
+    return fail(res, 429, 'TOO_MANY_REQUESTS', '잠시 뒤 다시 시도해 주세요.')
+  }
+  if (error?.status >= 400 && error.status < 500) {
+    return fail(res, 401, 'UNAUTHORIZED', '메일이나 비밀번호가 틀렸어요.')
+  }
+  if (error) throw error
+
+  const { rows } = await pool.query(
+    'SELECT id, email, nickname, dorm_id AS "dormId" FROM users WHERE id = $1',
+    [data.user.id],
+  )
+  if (rows.length === 0) {
+    return fail(res, 403, 'FORBIDDEN', '가입을 먼저 마쳐 주세요.')
+  }
+  setLoginCookies(res, data.session)
+  res.json({ user: rows[0] })
+})
+
+
+
 
 export default router

@@ -27,7 +27,7 @@ app.get('/api/dorms', async (req, res) => {
 })
 
 
-
+//    /api/auth
 app.use('/api/auth', authRouter)
 
 
