@@ -1,0 +1,17 @@
+import { pool } from './db.js'
+
+export async function findUser(id) {
+  const { rows } = await pool.query(
+    `SELECT u.id, u.email, u.nickname,
+            d.id AS "dormId", d.name AS "dormName",
+            z.id AS "zoneId", z.name AS "zoneName",
+            s.id AS "schoolId", s.name AS "schoolName"
+     FROM users u
+     JOIN dorms d ON d.id = u.dorm_id
+     JOIN zones z ON z.id = d.zone_id
+     JOIN schools s ON s.id = z.school_id
+     WHERE u.id = $1`,
+    [id],
+  )
+  return rows[0]
+}
