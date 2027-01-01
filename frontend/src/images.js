@@ -1,0 +1,27 @@
+// 캡처를 AI가 읽기 좋은 크기로 바꿉니다. 세로로 긴 캡처는 글자가 작아지지 않게 겹쳐서 자릅니다.
+const WIDTH = 1280
+export const MAX_SLICES = 8
+
+export async function toSlices(files) {
+  const slices = []
+  for (const file of files) {
+    const image = await createImageBitmap(file)
+    const scale = Math.min(1, WIDTH / image.width)
+    const width = Math.round(image.width * scale)
+    const step = Math.round(width * 1.8) // 한 조각에서 새로 보이는 높이
+    const overlap = Math.round(width * 0.4) // 상품 한 줄이 잘리지 않도록 겹치는 높이
+    const full = Math.round(image.height * scale)
+    for (let top = 0; top === 0 || top + overlap < full; top += step) {
+      if (slices.length === MAX_SLICES) throw new Error('캡처가 너무 길어요. 나눠서 올려 주세요.')
+      const height = Math.min(step + overlap, full - top)
+      const canvas = Object.assign(document.createElement('canvas'), { width, height })
+      const context = canvas.getContext('2d')
+      context.fillStyle = '#fff'
+      context.fillRect(0, 0, width, height)
+      context.drawImage(image, 0, -top, width, full)
+      slices.push({ type: 'image/jpeg', data: canvas.toDataURL('image/jpeg', 0.9).split(',')[1] })
+    }
+    image.close()
+  }
+  return slices
+}

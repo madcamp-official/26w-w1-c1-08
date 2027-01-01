@@ -57,6 +57,28 @@ const brief = (id) => ({ id, nickname: userOf(id).nickname })
 const isFull = (pot) =>
   pot.buyType === 'SINGLE' ? sum(membersOf(pot), quantityOf) >= pot.goalQuantity : membersOf(pot).length >= pot.maxMembers
 
+// 캡처 서버가 켜져 있으면 진짜 상품 페이지에서 이름과 가격을 읽습니다.
+async function readLink(pdNo) {
+  const fail = (message) => new Fail(502, 'PRODUCT_FETCH_FAILED', `${message} 이름과 가격을 직접 적어 주세요.`)
+  if (import.meta.env.VITE_CAPTURE_API !== 'true') throw fail('체험 모드에서는 예시 상품만 읽을 수 있어요.')
+  const res = await fetch('/api/products/read-link', {
+    method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ pdNo }),
+  }).catch(() => null)
+  const data = await res?.json().catch(() => null)
+  if (!data) throw fail('캡처 서버가 꺼져 있어요.')
+  if (!res.ok) throw fail('상품 정보를 읽지 못했어요.')
+  return data
+}
+
+// 캡처로 읽은 상품의 번호를 찾습니다. 못 찾으면 null입니다.
+async function matchProduct(name, price) {
+  if (import.meta.env.VITE_CAPTURE_API !== 'true') return null
+  const res = await fetch('/api/products/match', {
+    method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ name, price }),
+  }).catch(() => null)
+  return res?.ok ? (await res.json()).product : null
+}
+
 function text(value, max, label, required = true) {
   const v = String(value ?? '').trim()
   if (required && !v) throw invalid(`${label}을(를) 적어 주세요.`)
@@ -289,18 +311,41 @@ const routes = [
     const viewer = session()
     return [200, { ...showPot(pot, viewer), members: membersOf(pot).map((m) => showMember(m, pot, viewer)) }]
   }],
-  ['POST', '/api/products/lookup', ({ body }) => {
+  // 체험 모드에서는 사진을 읽지 않고 예시를 돌려줍니다.
+  ['POST', '/api/products/capture', () => {
     needLogin()
+    return [200, { items: [
+      { name: '신년양 개운법 스티커 4매입', price: 1000, quantity: 1, needsCheck: false },
+      { name: '신년양 인형 도어벨 달', price: 2000, quantity: 3, needsCheck: false },
+      { name: '네오셀 알카라인 건전지 AA 16개입', price: null, quantity: 1, needsCheck: true },
+    ] }]
+  }],
+  ['POST', '/api/products/lookup', async ({ body }) => {
+    needLogin()
+    if (!body.url && !body.pdNo) { // 캡처에는 상품 번호가 없어서 이름과 가격으로 찾습니다.
+      const name = text(body.name, 200, '상품 이름').replace(/\s+/g, ' ')
+      const price = whole(body.price, 1, 100000, '가격')
+      const found = await matchProduct(name, price)
+      if (found) {
+        const old = db.products.find((p) => p.pdNo === found.pdNo)
+        if (old) return [200, Object.assign(old, found, { isManual: false })]
+        db.products.push({ ...found, isManual: false })
+        return [200, db.products.at(-1)]
+      }
+      let product = db.products.find((p) => p.pdNo.startsWith('c') && p.name === name && p.price === price)
+      if (!product) db.products.push(product = { pdNo: `c${nextId()}`, name, price, imageUrl: null, isManual: true })
+      return [200, product]
+    }
     const url = safeUrl(body.url)
     const parsed = url && new URL(url)
-    const pdNo = parsed && /(^|\.)daisomall\.co\.kr$/.test(parsed.hostname) && parsed.searchParams.get('pdNo')
-    if (!pdNo || !/^\d{1,20}$/.test(pdNo)) throw invalid('다이소몰 상품 페이지 링크를 넣어 주세요.')
+    const pdNo = body.pdNo || (parsed && /(^|\.)daisomall\.co\.kr$/.test(parsed.hostname) && parsed.searchParams.get('pdNo'))
+    if (!pdNo || !/^\d{1,20}$/.test(pdNo)) throw invalid('다이소몰 상품 링크나 상품 번호를 넣어 주세요.')
     let product = db.products.find((p) => p.pdNo === pdNo)
     if (!product) {
       const known = CATALOG.find((p) => p.pdNo === pdNo)
-      if (!known && !body.name) throw new Fail(502, 'PRODUCT_FETCH_FAILED', '상품 정보를 읽지 못했어요. 이름과 가격을 직접 적어 주세요.')
-      product = known
-        ? { ...known, imageUrl: null, isManual: false }
+      const found = known ? { ...known, imageUrl: null } : !body.name && await readLink(pdNo)
+      product = found
+        ? { ...found, isManual: false }
         : { pdNo, name: text(body.name, 200, '상품 이름'), price: whole(body.price, 1, 100000, '가격'), imageUrl: null, isManual: true }
       db.products.push(product)
     }
@@ -471,7 +516,7 @@ export async function handle(method, fullPath, body = {}) {
       const match = m === method && url.pathname.match(regex)
       if (!match) continue
       const params = Object.fromEntries(names.map((n, i) => [n, decodeURIComponent(match[i + 1])]))
-      const [status, data = null] = run({ ...params, query: Object.fromEntries(url.searchParams), body })
+      const [status, data = null] = await run({ ...params, query: Object.fromEntries(url.searchParams), body })
       if (JSON.stringify(db) !== before) save()
       return { status, body: structuredClone(data) }
     }

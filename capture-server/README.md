@@ -1,0 +1,44 @@
+# 장바구니 캡처 서버
+
+장바구니 캡처는 Gemini API로, 상품 링크는 다이소몰 상품 페이지를 한 번 열어 상품 이름과 가격을 읽습니다. Node.js 22 이상이 필요합니다.
+
+## 실행
+
+1. [Google AI Studio](https://aistudio.google.com/apikey)에서 API 키를 만듭니다.
+2. `npm install`을 실행합니다.
+3. `.env.example`을 `.env`로 복사하고 키를 넣습니다.
+4. `npm start`를 실행합니다.
+5. 프론트엔드의 `.env.local`에 `VITE_CAPTURE_API=true`를 적고 `npm run dev`를 다시 실행합니다.
+
+무료 등급으로 보낸 내용은 Google이 제품 개선에 쓸 수 있습니다. 이름, 주소, 전화번호가 보이는 캡처는 보내지 않습니다.
+
+키는 `.env`에만 둡니다. 프론트엔드, 저장소, 채팅에는 넣지 않습니다.
+
+## 잘 안 될 때
+
+- `npm run check`: 키와 모델이 되는지 확인합니다.
+- `npm run check -- 사진.png`: 캡처 한 장을 화면 없이 바로 읽어 봅니다.
+- `gemini-3.8-flash`가 붐비면(503) `gemini-3.5-flash-lite`로 한 번 더 읽습니다. 모델은 `.env`의 `CAPTURE_MODEL`과 `CAPTURE_BACKUP_MODEL`로 바꿉니다.
+- 서버를 켠 터미널에 `캡처 읽기 시작`, `완료`, `실패`와 걸린 시간이 나옵니다.
+
+## API
+
+`POST /api/products/capture`
+
+- 보내는 값: `{ "images": [{ "type": "image/jpeg", "data": "base64" }] }` (1~8장)
+- 받는 값: `{ "items": [{ "name": "상품", "price": 2000, "quantity": 3, "needsCheck": false }] }`
+- `needsCheck`는 읽지 못한 값이 있거나 `가격 × 수량`이 총 금액과 다르면 `true`입니다. 가격을 읽지 못하면 `price`가 `null`입니다.
+
+`POST /api/products/read-link`
+
+- 보내는 값: `{ "pdNo": "1087892" }`
+- 받는 값: `{ "pdNo": "1087892", "name": "상품", "price": 1000, "imageUrl": "https://..." }`
+
+`POST /api/products/match`
+
+- 보내는 값: `{ "name": "상품", "price": 1000 }`
+- 받는 값: `{ "product": { "pdNo": "1087892", "name": "상품", "price": 1000, "imageUrl": "https://..." } }`
+- 캡처에는 상품 번호가 없어서, 다이소몰에서 이름과 가격이 모두 같은 상품이 하나일 때만 번호를 붙입니다. 못 찾으면 `product`가 `null`이고 이름으로만 담깁니다.
+- 다이소몰이 문서로 공개한 API가 아니라서 바뀌거나 막힐 수 있습니다.
+
+`readCart.js`가 AI를 부르고 계산을 확인합니다. 백엔드가 정해지면 이 파일의 내용을 옮기고, 로그인한 사람만 부르도록 막고 한 사람당 횟수도 제한합니다.

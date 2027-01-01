@@ -93,7 +93,9 @@ function Order({ pot, action }) {
         <div className="say stack">
           <div><h3>{left[0].name}</h3><b className="big">{left[0].quantity}개</b> <span className="sub">{won(left[0].amount)}</span></div>
           <div className="two">
-            <a className="btn" href={daisoUrl(left[0].pdNo)} target="_blank" rel="noopener noreferrer">다이소몰에서 열기</a>
+            {left[0].pdNo.startsWith('c')
+              ? <CopyButton text={left[0].name}>이름 복사</CopyButton> // 캡처로 담은 상품은 번호가 없어 이름으로 찾습니다.
+              : <a className="btn" href={daisoUrl(left[0].pdNo)} target="_blank" rel="noopener noreferrer">다이소몰에서 열기</a>}
             <button type="button" className="go" disabled={mark.busy} onClick={() => setCarted(left[0], true)}>담았어요</button>
           </div>
         </div>

@@ -115,3 +115,15 @@ footer{border-top:1px solid var(--line);padding-block:18px 40px}
 a{color:inherit}
 .tight{gap:6px}
 input,select,textarea{font-weight:400}
+
+/* 장바구니 캡처 */
+.ways{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}
+.ways button{padding-inline:6px}
+.ways [aria-pressed=true]{background:var(--cta);color:var(--on);border-color:var(--cta)}
+.drop{border:2px dashed var(--o);padding:28px 14px;cursor:pointer}
+fieldset{border:1px solid var(--line);border-radius:14px;padding:12px;margin:0;display:grid;gap:10px;background:var(--bg)}
+fieldset.warn{border-color:var(--bad)}
+legend{font-weight:700;padding-inline:4px}
+fieldset .row{align-items:end}
+.thumb{flex:none}
+@media(max-width:480px){.cart .li{grid-template-columns:minmax(0,1fr)}.cart .li>.item:last-child{justify-content:space-between}}
