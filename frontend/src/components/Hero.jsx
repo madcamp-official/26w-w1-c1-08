@@ -18,22 +18,22 @@ export default function Hero() {
         </div>
         <svg viewBox="0 0 540 240" role="img" aria-label="창문에 불이 켜진 기숙사">
           <circle cx="478" cy="36" r="22" fill="#ffe08a" />
-          <path d="M0 240V170q40-30 80 0v70zM460 240v-80q40-34 80 0v80z" fill="#e25f22" />
-          <rect x="38" y="36" width="452" height="204" rx="6" fill="#a94316" />
-          <rect x="28" y="28" width="472" height="14" rx="4" fill="#6b270b" />
+          <path d="M0 240V170q40-30 80 0v70zM460 240v-80q40-34 80 0v80z" fill="var(--hill)" />
+          <rect x="38" y="36" width="452" height="204" rx="6" fill="var(--wall)" />
+          <rect x="28" y="28" width="472" height="14" rx="4" fill="var(--roof)" />
           {windows.map(({ x, y, lit, person }) => (
             <g key={`${x}-${y}`}>
-              <rect x={x} y={y} width="28" height="24" rx="3" fill={lit ? '#ffe08a' : '#8c3410'} />
+              <rect x={x} y={y} width="28" height="24" rx="3" fill={lit ? '#ffe08a' : 'var(--dark-window)'} />
               {lit && person && (
                 <>
-                  <circle cx={x + 14} cy={y + 15} r="5" fill="#2a1206" />
-                  <path d={`M${x + 5} ${y + 24}a9 8 0 0 1 18 0z`} fill="#2a1206" />
+                  <circle cx={x + 14} cy={y + 15} r="5" fill="var(--deep)" />
+                  <path d={`M${x + 5} ${y + 24}a9 8 0 0 1 18 0z`} fill="var(--deep)" />
                 </>
               )}
             </g>
           ))}
           <rect x="238" y="206" width="62" height="34" rx="4" fill="#ffe08a" />
-          <path d="M269 206v34" stroke="#a94316" strokeWidth="4" />
+          <path d="M269 206v34" stroke="var(--wall)" strokeWidth="4" />
         </svg>
       </div>
     </section>

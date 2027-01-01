@@ -8,6 +8,10 @@
       "destination": "https://dorm-pot-capture.vercel.app/api/products/:path*"
     },
     {
+      "source": "/api/dorms",
+      "destination": "https://dorm-pot-backend.vercel.app/api/dorms"
+    },
+    {
       "source": "/((?!api/).*)",
       "destination": "/index.html"
     }

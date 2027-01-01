@@ -63,3 +63,21 @@ export function LoadError({ error, retry }) {
     </div>
   )
 }
+
+// 숫자를 −, + 로 고르거나 직접 적는 작은 입력칸입니다. 값은 글자로 주고받습니다.
+export function NumberField({ label, hint, unit, min, max, value, onChange }) {
+  const id = useId()
+  const move = (by) => onChange(String(Math.min(max, Math.max(min, (Number(value) || min) + by))))
+  return (
+    <div className="number">
+      <label htmlFor={id}>{label}</label>
+      <span className="st">
+        <button type="button" aria-label={`${label} 하나 빼기`} disabled={Number(value) <= min} onClick={() => move(-1)}>−</button>
+        <input id={id} type="number" inputMode="numeric" required min={min} max={max} aria-describedby={`${id}-note`} value={value} onChange={(e) => onChange(e.target.value)} />
+        {unit}
+        <button type="button" aria-label={`${label} 하나 더하기`} disabled={Number(value) >= max} onClick={() => move(1)}>+</button>
+      </span>
+      <small id={`${id}-note`}>{hint}</small>
+    </div>
+  )
+}

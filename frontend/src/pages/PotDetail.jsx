@@ -3,43 +3,56 @@ import { api } from '../api'
 import { useAuth } from '../auth'
 import { KINDS, SHIPPING_FEE, stagesOf } from '../config'
 import { dateTime, won } from '../format'
-import { useLoad } from '../hooks'
+import { useLoad, useWide } from '../hooks'
 import HostPanel from '../components/HostPanel'
 import JoinPanel from '../components/JoinPanel'
 import { KindIcon } from '../components/KindIcon'
 import MyPanel from '../components/MyPanel'
-import { Progress, scopeName, StageTag } from '../components/PotCard'
+import Notice, { noticeOf } from '../components/Notice'
+import Parcel from '../components/Parcel'
+import { Gallery } from '../components/Photos'
+import PotTabs, { usePotTab } from '../components/PotTabs'
+import { Progress, scopeName, Seats, StageTag } from '../components/PotCard'
 import TalkPanel from '../components/TalkPanel'
 import { LoadError, Person } from '../components/ui'
-
-const CANCEL_TEXT = { DEADLINE: '모집 시간이 지나 자동으로 취소됐어요.', HOST: '총대가 팟을 취소했어요.' }
 
 export default function PotDetail() {
   const { id } = useParams()
   const { user } = useAuth()
   // 다른 사람이 입금하거나 확인한 것이 보이도록 10초마다 다시 읽습니다.
   const { data: pot, error, reload } = useLoad(() => api.pot(id), [id, user?.id], 10000)
+  const wide = useWide()
+  const notice = pot && user !== undefined ? noticeOf(pot, user) : null
+  const blocked = Boolean(notice?.[2]) // 참여할 수 없는 팟
+  const { tabs, tab, open } = usePotTab(pot, blocked)
 
   if (!pot) return <div className="main">{error ? <LoadError error={error} retry={reload} /> : <p>불러오는 중이에요.</p>}</div>
 
   const key = `${pot.id}-${user?.id}` // 팟이나 사람이 바뀌면 입력하던 내용을 비웁니다.
   return (
-    <div className="main cols">
-      <PotInfo pot={pot} />
-      <div className="stack">
+    <div className="main cols" data-tab={tab}>
+      {tab !== 'info' && <p className="pot-mini"><b>{pot.title}</b><StageTag pot={pot} /></p>}
+      <PotInfo pot={pot} onJoin={!pot.me && pot.stage === 'RECRUITING' && !pot.isFull && !blocked ? () => open('mine') : null}>{!wide && <Notice notice={notice} />}</PotInfo>
+      <div className="stack side">
+        {wide && <Notice notice={notice} />}
         {pot.isHost && <HostPanel key={`host-${key}`} pot={pot} reload={reload} />}
-        {pot.me ? <MyPanel pot={pot} reload={reload} /> : <JoinPanel key={`join-${key}`} pot={pot} reload={reload} />}
-        <TalkPanel key={`talk-${key}`} pot={pot} />
+        {pot.kind === 'BUY' && pot.stage === 'SHIPPING' && (pot.isHost || (pot.me && !pot.me.left)) && <div data-in={pot.isHost ? 'work' : 'mine'}><Parcel key={`parcel-${key}`} pot={pot} reload={reload} /></div>}
+        <div className="part" data-in="mine">
+          {pot.me && <MyPanel pot={pot} reload={reload} />}
+          {(!pot.me || pot.me.left) && !blocked && <JoinPanel key={`join-${key}`} pot={pot} reload={reload} />}
+        </div>
       </div>
+      <div className="stack talk" data-in="talk"><TalkPanel key={`talk-${key}`} pot={pot} /></div>
+      <PotTabs tabs={tabs} tab={tab} open={open} />
     </div>
   )
 }
 
-function PotInfo({ pot }) {
+function PotInfo({ pot, onJoin, children }) {
   const stages = stagesOf(pot.kind)
-  const now = stages.findIndex(([key]) => key === pot.stage)
+  const now = stages.findIndex(([key]) => key === (pot.stage === 'DECIDING' ? 'RECRUITING' : pot.stage))
   return (
-    <div className="stack">
+    <div className="stack" data-in="info">
       <p><Link className="btn" to="/">목록으로</Link></p>
       <div className="row l">
         <KindIcon kind={pot.kind} />
@@ -47,13 +60,13 @@ function PotInfo({ pot }) {
         <StageTag pot={pot} />
       </div>
       <h1 className="pot-title">{pot.title}</h1>
-      {pot.stage === 'CANCELED'
-        ? <div className="box soft"><b>{CANCEL_TEXT[pot.cancelReason]}</b></div>
-        : <ol className="steps">{stages.map(([key, name], i) => <li key={key} className={i <= now ? 'on' : ''} aria-current={i === now ? 'step' : undefined}>{name}</li>)}</ol>}
+      {pot.photos?.length > 0 && <Gallery photos={pot.photos} title={pot.title} />}
+      <ol className="steps">{stages.map(([key, name], i) => <li key={key} className={i <= now ? 'on' : ''} aria-current={i === now ? 'step' : undefined}>{name}</li>)}</ol>
+      {children}
       {pot.kind === 'BUY' && (
         <div className="box soft">
           <Progress pot={pot} />
-          {pot.buyType === 'DAISO' && <small>{pot.splitShipping ? `3만 원이 안 되면 배송비 ${won(SHIPPING_FEE)}을 나눠 내요.` : '배송비가 생기면 총대가 내요.'}</small>}
+          {pot.buyType === 'DAISO' && ['RECRUITING', 'DECIDING'].includes(pot.stage) && <small>3만 원이 안 되면 총대가 배송비({won(SHIPPING_FEE)})를 어떻게 할지, 공구를 무산할지 정해요.</small>}
         </div>
       )}
       {pot.description && <p className="pre">{pot.description}</p>}
@@ -61,17 +74,19 @@ function PotInfo({ pot }) {
         <dt>총대</dt><dd>{pot.host.nickname}</dd>
         <dt>모집 범위</dt><dd>{scopeName(pot)}</dd>
         <dt>만날 장소</dt><dd>{pot.place}</dd>
-        <dt>마감</dt><dd>{dateTime(pot.deadlineAt)}</dd>
+        <dt>모집 마감</dt><dd>{dateTime(pot.deadlineAt)}</dd>
         {pot.buyType === 'SINGLE' ? (
           <>
+            <dt>전체 금액</dt><dd>{won(pot.itemPrice + pot.shippingFee)} <small>상품 {won(pot.itemPrice)}, 배송비 {pot.shippingFee ? won(pot.shippingFee) : '없음'}</small></dd>
             <dt>품목</dt><dd>{pot.category}</dd>
             <dt>상품</dt><dd><a href={pot.link} target="_blank" rel="noopener noreferrer">상품 페이지 보기</a></dd>
           </>
         ) : (
-          <><dt>인원</dt><dd>{pot.memberCount}/{pot.maxMembers}명</dd></>
+          <><dt>인원</dt><dd><Seats pot={pot} /></dd></>
         )}
       </dl>
       <div className="row l wrapr">{pot.members.map((m) => <Person key={m.id} name={m.user.nickname} />)}</div>
+      {onJoin && <button type="button" className="go wide only-phone" onClick={onJoin}>{pot.isHost ? '내 몫 담기' : '참여하기'}</button>}
     </div>
   )
 }

@@ -30,3 +30,29 @@ export async function toSlices(files) {
   }
   throw new Error('캡처가 너무 커요. 나눠서 올려 주세요.')
 }
+
+// 상품 사진을 작은 JPG로 바꿉니다. 새로 그리기 때문에 사진에 들어 있던 찍은 위치 같은 정보는 사라집니다.
+const PHOTO_SIDE = 800
+const PHOTO_MAX = 110_000 // 글자 수. 사진 한 장이 약 80KB를 넘지 않습니다.
+export async function toPhoto(file) {
+  const image = await createImageBitmap(file)
+  let side = PHOTO_SIDE
+  for (;;) {
+    const scale = Math.min(1, side / Math.max(image.width, image.height))
+    const width = Math.max(1, Math.round(image.width * scale))
+    const height = Math.max(1, Math.round(image.height * scale))
+    const canvas = Object.assign(document.createElement('canvas'), { width, height })
+    const context = canvas.getContext('2d')
+    context.fillStyle = '#fff'
+    context.fillRect(0, 0, width, height)
+    context.drawImage(image, 0, 0, width, height)
+    for (const quality of [0.8, 0.6, 0.45]) {
+      const url = canvas.toDataURL('image/jpeg', quality)
+      if (url.length <= PHOTO_MAX) {
+        image.close()
+        return url
+      }
+    }
+    side *= 0.75 // 그래도 크면 조금 더 줄여 봅니다.
+  }
+}

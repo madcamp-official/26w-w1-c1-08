@@ -2,10 +2,12 @@ import { useState } from 'react'
 import { useNavigate } from 'react-router'
 import { api } from '../api'
 import { useAuth } from '../auth'
-import { CATEGORIES, KINDS, LIMIT_HOURS, SHIPPING_FEE } from '../config'
-import { safeUrl, toInputTime, won } from '../format'
+import { CATEGORIES, FREE_SHIPPING, KINDS, LIMIT_HOURS, SHIPPING_FEE, WAIT_HOURS } from '../config'
+import { pricePerPiece, safeUrl, toInputTime, won } from '../format'
+import { lastList } from '../lastList'
 import { KindIcon } from '../components/KindIcon'
-import { Field } from '../components/ui'
+import { PhotoPicker } from '../components/Photos'
+import { Field, NumberField } from '../components/ui'
 
 const HOUR = 3600000
 const defaultDeadline = (kind) => toInputTime(new Date(Date.now() + Math.min(LIMIT_HOURS[kind], 12) * HOUR))
@@ -13,11 +15,17 @@ const defaultDeadline = (kind) => toInputTime(new Date(Date.now() + Math.min(LIM
 export default function NewPot() {
   const { user } = useAuth()
   const navigate = useNavigate()
-  const [form, setForm] = useState({
-    kind: 'BUY', buyType: 'DAISO', title: '', description: '', scope: 'ZONE', place: '', deadline: defaultDeadline('BUY'),
-    maxMembers: '4', bankAccount: '', splitShipping: true, link: '', category: CATEGORIES[0], unitPrice: '', goalQuantity: '', perUserLimit: '',
+  const [form, setForm] = useState(() => {
+    const tab = new URLSearchParams(lastList()).get('tab')
+    const kind = Object.hasOwn(KINDS, tab) ? tab : 'BUY' // 보던 탭의 종류를 먼저 골라 둡니다.
+    return {
+      kind, buyType: 'DAISO', title: '', description: '', scope: 'ZONE', place: '', deadline: defaultDeadline(kind),
+      maxMembers: '4', bankAccount: '', link: '', category: CATEGORIES[0], itemPrice: '', shippingFee: '', goalQuantity: '', perUserLimit: '',
+    }
   })
   const [errors, setErrors] = useState({}) // 입력칸 이름 → 고칠 점
+  const [photos, setPhotos] = useState([])
+  const [reading, setReading] = useState(false) // 고른 사진을 줄이는 중
   const [busy, setBusy] = useState(false)
 
   const buy = form.kind === 'BUY'
@@ -30,10 +38,10 @@ export default function NewPot() {
   const bind = (name) => ({ value: form[name], error: errors[name], onChange: (e) => update({ [name]: e.target.value }) })
 
   const scopes = buy
-    ? [['ZONE', `${user.zone.name} 권역`]]
+    ? [['ZONE', user.zone.name]]
     : form.kind === 'WASH'
       ? [['DORM', user.dorm.name]]
-      : [['ZONE', `${user.zone.name} 권역`], ['DORM', user.dorm.name]]
+      : [['ZONE', user.zone.name], ['DORM', user.dorm.name]]
   const scope = scopes.some(([key]) => key === form.scope) ? form.scope : scopes[0][0]
 
   const submit = async (e) => {
@@ -43,7 +51,7 @@ export default function NewPot() {
     if (!(deadline > Date.now())) found.deadline = '지금보다 늦은 시간으로 정해 주세요.'
     else if (deadline > Date.now() + LIMIT_HOURS[form.kind] * HOUR) found.deadline = `지금부터 ${LIMIT_HOURS[form.kind] / 24}일 안으로 정해 주세요.`
     if (single && !safeUrl(form.link)) found.link = 'https://로 시작하는 상품 링크를 넣어 주세요.'
-    if (single && Number(form.perUserLimit) > Number(form.goalQuantity)) found.perUserLimit = '전체 수량보다 클 수 없어요.'
+    if (single && Number(form.perUserLimit) > Number(form.goalQuantity)) found.perUserLimit = '상품 전체 개수보다 많을 수 없어요.'
     setErrors(found)
     if (Object.keys(found).length) return
 
@@ -52,10 +60,9 @@ export default function NewPot() {
       const pot = await api.createPot({
         kind: form.kind, title: form.title, description: form.description, scope, place: form.place, deadlineAt: new Date(deadline).toISOString(),
         ...(!single && { maxMembers: Number(form.maxMembers) }),
-        ...(buy && { buyType: form.buyType, bankAccount: form.bankAccount }),
-        ...(daiso && { splitShipping: form.splitShipping }),
+        ...(buy && { buyType: form.buyType, photos, bankAccount: form.bankAccount }),
         ...(single && {
-          link: form.link, category: form.category, unitPrice: Number(form.unitPrice),
+          link: form.link, category: form.category, itemPrice: Number(form.itemPrice), shippingFee: Number(form.shippingFee),
           goalQuantity: Number(form.goalQuantity), perUserLimit: Number(form.perUserLimit),
         }),
       })
@@ -83,35 +90,55 @@ export default function NewPot() {
         </div>
       )}
       <Field label="제목" required maxLength="40" placeholder="어떤 팟인지 한눈에 보이게" {...bind('title')} />
+      {buy && <PhotoPicker photos={photos} onChange={setPhotos} reading={reading} setReading={setReading} />}
       {single && (
         <>
           <Field label="상품 링크" type="url" required maxLength="500" placeholder="https://" {...bind('link')} />
-          <div className="two">
-            <Field as="select" label="품목 종류" {...bind('category')}>{CATEGORIES.map((c) => <option key={c}>{c}</option>)}</Field>
-            <Field label="개당 가격(원)" type="number" required min="1" max="1000000" {...bind('unitPrice')} />
-            <Field label="모을 전체 수량" type="number" required min="1" max="999" {...bind('goalQuantity')} />
-            <Field label="한 사람 최대 개수" type="number" required min="1" max="999" {...bind('perUserLimit')} />
+          <Field as="select" label="품목 종류" {...bind('category')}>{CATEGORIES.map((c) => <option key={c}>{c}</option>)}</Field>
+          <div className="box stack">
+            <div>
+              <h3>수량과 가격</h3>
+              <p className="sub">한 번에 주문한 상품을 여러 명이 나눠 사요. 예를 들어 24병에 16,800원인 생수는 한 병에 700원씩 나눠요.</p>
+            </div>
+            <div className="two">
+              <Field label="상품 전체 개수" type="number" required min="1" max="999" placeholder="예: 24" hint="나눠 가질 낱개를 모두 센 수예요." {...bind('goalQuantity')} />
+              <Field label="상품 전체 가격(원)" type="number" required min="1" max="10000000" placeholder="예: 16800" hint="전체 개수를 사는 값이에요. 배송비는 빼 주세요." {...bind('itemPrice')} />
+              <Field label="배송비(원)" type="number" required min="0" max="100000" placeholder="예: 3000" hint="무료배송이면 0을 적어 주세요." {...bind('shippingFee')} />
+              <Field label="한 사람이 살 수 있는 최대 개수" type="number" required min="1" max="999" placeholder="예: 4" hint="한 명이 너무 많이 가져가지 않게 정해요." {...bind('perUserLimit')} />
+            </div>
+            <Sum form={form} />
           </div>
         </>
       )}
-      {!single && <Field label={buy ? '최대 인원' : '최대 인원(총대 포함)'} type="number" required min="2" max="30" {...bind('maxMembers')} />}
-      {buy && <Field label="입금받을 계좌" required maxLength="60" autoComplete="off" placeholder="은행 이름과 계좌번호" hint="참여한 사람에게만 보여요." {...bind('bankAccount')} />}
-      {daiso && (
-        <label className="check">
-          <input type="checkbox" checked={form.splitShipping} onChange={(e) => update({ splitShipping: e.target.checked })} />
-          3만 원이 안 되면 배송비 {won(SHIPPING_FEE)} 나눠 내기
-        </label>
+      {!single && (
+        <NumberField label="최대 인원" unit="명" min={2} max={30} value={form.maxMembers} onChange={(maxMembers) => update({ maxMembers })}
+          hint={buy ? '총대도 상품을 담으면 인원에 포함돼요.' : '총대도 인원에 포함돼요.'} />
       )}
+      {buy && <Field label="입금받을 계좌" required maxLength="60" autoComplete="off" placeholder="은행 이름과 계좌번호" hint="참여한 사람에게만 보여요." {...bind('bankAccount')} />}
+      {daiso && <p className="sub">마감 때 {won(FREE_SHIPPING)}이 안 되면 배송비 {won(SHIPPING_FEE)}을 나누거나 총대가 낼 수 있고, 공구를 무산할 수도 있어요.</p>}
       <div className="two">
         <Field as="select" label="모집 범위" value={scope} onChange={(e) => update({ scope: e.target.value })}>
           {scopes.map(([key, name]) => <option key={key} value={key}>{name}</option>)}
         </Field>
         <Field label="만날 장소" required maxLength="40" placeholder={`${user.dorm.name} 1층 로비`} {...bind('place')} />
       </div>
-      <Field label="모집 마감" type="datetime-local" required hint={`최대 ${LIMIT_HOURS[form.kind] / 24}일까지 정할 수 있고, 지나면 자동으로 취소돼요.`} {...bind('deadline')} />
+      <Field label="모집 마감" type="datetime-local" required hint={`최대 ${LIMIT_HOURS[form.kind] / 24}일까지 정할 수 있어요. 마감되거나 자리가 다 차면 ${WAIT_HOURS[form.kind]}시간 안에 ${form.kind === 'BUY' ? '주문할지 정해' : '팟을 시작해'} 주세요.`} {...bind('deadline')} />
       <Field as="textarea" label="설명" maxLength="300" {...bind('description')} />
       {errors.form && <p className="error" role="alert">{errors.form}</p>}
-      <button className="go wide" disabled={busy}>팟 열기</button>
+      <button className="go wide" disabled={busy || (buy && reading)}>팟 열기</button>
     </form>
+  )
+}
+
+// 적은 숫자들이 서로 어떻게 이어지는지 계산해서 보여 줍니다.
+function Sum({ form }) {
+  const [goal, price, limit] = [form.goalQuantity, form.itemPrice, form.perUserLimit].map(Number)
+  if (!(goal > 0 && price > 0) || form.shippingFee === '') return <p className="say" role="status">전체 개수, 전체 가격, 배송비를 적으면 한 개 가격을 계산해 드려요.</p>
+  const people = Math.ceil(goal / limit)
+  return (
+    <div className="say" role="status">
+      <p>한 개에 <b>{won(pricePerPiece(form))}</b>이에요.<br /><small>(상품 {won(price)} + 배송비 {won(Number(form.shippingFee))}) ÷ {goal}개{(price + Number(form.shippingFee)) % goal > 0 && ', 1원 아래는 반올림'}</small></p>
+      {limit > 0 && limit <= goal && <p>{people > 1 ? <>한 사람이 {limit}개까지 살 수 있어서, 적어도 <b>{people}명</b>이 사야 {goal}개가 다 차요.</> : `한 사람이 ${goal}개를 모두 살 수도 있어요.`}</p>}
+    </div>
   )
 }

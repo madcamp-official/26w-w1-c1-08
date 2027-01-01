@@ -3,7 +3,7 @@
 //   npm run check -- 사진.png     캡처 한 장을 실제로 읽어 보기
 import { readFile } from 'node:fs/promises'
 import { extname } from 'node:path'
-import { BACKUP_MODEL, MODEL, explain, ping, readCart } from './readCart.js'
+import { BACKUP_MODELS, MODEL, explain, ping, readCart } from './readCart.js'
 
 const TYPES = { '.png': 'image/png', '.jpg': 'image/jpeg', '.jpeg': 'image/jpeg', '.webp': 'image/webp' }
 
@@ -25,8 +25,9 @@ if (!process.env.GEMINI_API_KEY) {
   process.exit(1)
 }
 const main = await step(`${MODEL} 확인`, () => ping(MODEL))
-const backup = BACKUP_MODEL === MODEL ? main : await step(`${BACKUP_MODEL} 확인 (예비 모델)`, () => ping(BACKUP_MODEL))
-if (!main && !backup) process.exit(1)
+let ready = Boolean(main)
+for (const model of BACKUP_MODELS) ready = Boolean(await step(`${model} 확인 (예비 모델)`, () => ping(model))) || ready
+if (!ready) process.exit(1)
 
 const file = process.argv[2]
 if (file) {

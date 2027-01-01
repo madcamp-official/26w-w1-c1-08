@@ -1,4 +1,6 @@
 // 화면은 이 파일의 함수만 부릅니다. 주소와 값은 명세서의 'API 문서'와 같습니다.
+import { toZones } from './dorms'
+
 const BASE = import.meta.env.VITE_API_BASE_URL || ''
 
 export class ApiError extends Error {
@@ -10,7 +12,7 @@ export class ApiError extends Error {
 }
 
 async function request(method, path, body) {
-  const realCapture = import.meta.env.VITE_CAPTURE_API === 'true' && path === '/api/products/capture'
+  const realCapture = import.meta.env.VITE_CAPTURE_API === 'true' && ['/api/products/capture', '/api/products/stock'].includes(path)
   if (import.meta.env.VITE_USE_MOCK === 'true' && !realCapture) {
     const { handle } = await import('./mock/server')
     const res = await handle(method, path, body)
@@ -49,16 +51,18 @@ export const api = {
   signup: (form) => post('/api/auth/signup', form),
   login: (email, password) => post('/api/auth/login', { email, password }),
   logout: () => post('/api/auth/logout'),
-  zones: () => get('/api/dorms'),
+  zones: async () => toZones(await get('/api/dorms')),
   me: () => get('/api/me'),
   updateMe: (form) => request('PATCH', '/api/me', form),
 
   // 팟과 참여
+  // query: kind, status(config.js의 STATUSES), sort(SORTS), mine, q, page
   pots: (query) => get(`/api/pots?${new URLSearchParams(query)}`),
   createPot: (form) => post('/api/pots', form),
   pot: (id) => get(`/api/pots/${id}`),
   lookupProduct: (form) => post('/api/products/lookup', form), // { url }, { pdNo }, 번호를 모를 때 { name, price }
-  readCapture: (images) => post('/api/products/capture', { images }),
+  readCapture: (images, potId) => post('/api/products/capture', { images, potId }),
+  stock: (pdNos) => post('/api/products/stock', { pdNos }), // 화면은 stock.js의 checkStock으로 부릅니다.
   join: (id, form) => post(`/api/pots/${id}/members`, form),
   leave: (id) => request('DELETE', `/api/pots/${id}/members/me`),
   reportPayment: (id, target) => post(`/api/pots/${id}/members/me/payment`, { target }),
@@ -66,6 +70,12 @@ export const api = {
   // 총대
   confirmPayment: (id, memberId, target) => post(`/api/pots/${id}/members/${memberId}/confirm`, { target }),
   close: (id) => post(`/api/pots/${id}/close`),
+  soldOut: (id, form) => post(`/api/pots/${id}/sold-out`, form), // 품절 상품을 빼고 다시 모집: { items: [{ pdNo, left }] }
+  // 3만 원이 안 될 때 총대의 결정: { decision: 'split', splitDeadline }, { decision: 'host' }(총대가 냄), { decision: 'cancel' }
+  shortfall: (id, form) => post(`/api/pots/${id}/shortfall`, form),
+  splitConsent: (id, agree) => post(`/api/pots/${id}/split-consent`, { agree }), // 참여자의 배송비 나누기 대답
+  shipping: (id, form) => post(`/api/pots/${id}/shipping`, form), // 송장 입력과 수정: { courier, trackingNo }
+  track: (id) => post(`/api/pots/${id}/track`), // 배송 상태 확인. 참여자도 부릅니다.
   next: (id) => post(`/api/pots/${id}/next`),
   cancel: (id) => post(`/api/pots/${id}/cancel`),
   order: (id) => get(`/api/pots/${id}/order`),
@@ -73,10 +83,11 @@ export const api = {
   refunds: (id) => get(`/api/pots/${id}/refunds`),
   markRefunded: (id, memberId) => post(`/api/pots/${id}/refunds/${memberId}`),
 
-  // 대화와 문의
-  messages: (id, after) => get(`/api/pots/${id}/messages?after=${after}`),
-  sendMessage: (id, body) => post(`/api/pots/${id}/messages`, { body }),
-  questions: (id) => get(`/api/pots/${id}/questions`),
-  ask: (id, body) => post(`/api/pots/${id}/questions`, { body }),
-  answer: (questionId, body) => post(`/api/questions/${questionId}/answer`, { body }),
+  // 알림
+  notifications: () => get('/api/notifications'), // { items, unreadCount }
+  readNotifications: (ids) => post('/api/notifications/read', ids ? { ids } : {}), // ids가 없으면 모두 읽음
+
+  // 대화. visibility: 'public'(전체 대화), 'members'(팟원 대화). after보다 나중에 쓴 글만 받습니다.
+  comments: (id, visibility, after = 0) => get(`/api/pots/${id}/comments?${new URLSearchParams({ visibility, after })}`),
+  comment: (id, form) => post(`/api/pots/${id}/comments`, form), // { visibility, body, parentId }
 }
