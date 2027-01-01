@@ -1,4 +1,4 @@
-# 긱사팟 — 기숙사 팟 서비스
+# 모아방 — 기숙사 팟 서비스
 
 기숙사에서 같이 사고, 같이 시키고, 같이 돌릴 사람을 모으는 일회성 모임(팟) 웹 서비스입니다.
 
@@ -149,7 +149,7 @@ flowchart TD
 ### 서비스 구조 (IA)
 
 ```text
-긱사팟
+모아방
 ├── 홈 (/)
 │   ├── 카테고리 탭: 전체, 공동구매, 배달 음식, 세탁·건조, 기타, 내 팟
 │   ├── 검색, 모집 중만 보기
@@ -205,7 +205,7 @@ flowchart TD
 ```text
 [홈 — 모바일]              [팟 상세 — 참여자]
 ┌────────────────┐        ┌────────────────┐
-│ 긱사팟     🔍 👤│        │ ← 다이소 공구    │
+│ 모아방     🔍 👤│        │ ← 다이소 공구    │
 │ [전체][공구][배달]│        │ 모집중 · D-2     │
 │ [세탁][기타][내팟]│        │ 3/5명 · 24,000원 │
 │ ☑ 모집 중만     │        │ ─────────────── │
@@ -230,9 +230,10 @@ PostgreSQL 기준입니다. (Supabase를 쓰면 그대로 사용 가능. MySQL�
 
 | 테이블 | 설명 | 우선순위 |
 |---|---|---|
-| `users` | 사용자(학교 메일, 닉네임, 기숙사) | 필수 |
+| `schools` | 가입을 허용한 학교와 메일 도메인 | 필수 |
+| `zones` | 학교 안의 권역 | 필수 |
 | `dorms` | 기숙사와 소속 권역 | 필수 |
-| `email_verifications` | 가입 시 6자리 인증번호 | 필수 |
+| `users` | 사용자(학교 메일, 닉네임, 기숙사). 비밀번호와 인증번호는 Supabase Auth의 `auth.users`가 관리 | 필수 |
 | `pots` | 팟(카테고리·범위·마감·상태·총대 계좌) | 필수 |
 | `single_item_buys` | 단일 품목 공동구매 정보 (pots 1:1) | 필수 |
 | `daiso_buys` | 다이소 공동구매 설정 (pots 1:1) | 필수 |
@@ -247,6 +248,8 @@ PostgreSQL 기준입니다. (Supabase를 쓰면 그대로 사용 가능. MySQL�
 
 ```mermaid
 erDiagram
+    schools ||--o{ zones : "권역"
+    zones ||--o{ dorms : "기숙사"
     dorms ||--o{ users : "소속"
     dorms ||--o{ pots : "모집 범위"
     users ||--o{ pots : "총대"
@@ -263,21 +266,30 @@ erDiagram
     community_posts ||--o{ community_comments : ""
     users ||--o{ community_comments : "작성"
 
+    schools {
+        int id PK
+        string name "학교"
+        string email_domain UK "메일 도메인"
+    }
+    zones {
+        int id PK
+        int school_id FK
+        string name "권역"
+    }
     dorms {
         int id PK
-        string zone "권역"
+        int zone_id FK
         string name "기숙사"
     }
     users {
-        int id PK
+        uuid id PK "auth.users.id와 같음"
         string email UK "학교 메일"
-        string password_hash
-        string nickname
+        string nickname UK
         int dorm_id FK
     }
     pots {
         int id PK
-        int owner_id FK "총대"
+        uuid owner_id FK "총대"
         string category "single|daiso|delivery|laundry|etc"
         string title
         int dorm_id FK
@@ -289,7 +301,7 @@ erDiagram
         string tracking_no "송장번호"
     }
     single_item_buys {
-        int pot_id PK_FK
+        int pot_id PK, FK
         string product_url
         int item_price "물품가"
         int shipping_fee
@@ -297,7 +309,7 @@ erDiagram
         int max_per_person "1인 최대"
     }
     daiso_buys {
-        int pot_id PK_FK
+        int pot_id PK, FK
         int free_threshold "30000"
         int shipping_fee "3000"
         string shortfall "none|extend|canceled|split"
@@ -306,7 +318,7 @@ erDiagram
     pot_members {
         int id PK
         int pot_id FK
-        int user_id FK
+        uuid user_id FK
         int quantity "고른 수량"
         string item_pay "unpaid|pending|confirmed"
         string ship_pay "na|unpaid|pending|confirmed"
@@ -328,7 +340,7 @@ erDiagram
     comments {
         int id PK
         int pot_id FK
-        int user_id FK
+        uuid user_id FK
         string visibility "public=전체|members=팟원"
         int parent_id FK "답글"
         text body
@@ -343,7 +355,7 @@ erDiagram
     }
     community_posts {
         int id PK
-        int author_id FK
+        uuid author_id FK
         string type "question|recruit"
         int dorm_id FK
         string scope "dorm|zone"
@@ -353,7 +365,7 @@ erDiagram
     community_comments {
         int id PK
         int post_id FK
-        int author_id FK
+        uuid author_id FK
         text body
     }
 ```
@@ -361,38 +373,40 @@ erDiagram
 ### 주요 테이블 스키마
 
 ```sql
--- 기숙사와 권역
+-- 가입을 허용한 학교
+CREATE TABLE schools (
+  id           SERIAL PRIMARY KEY,
+  name         VARCHAR(60)  NOT NULL,
+  email_domain VARCHAR(100) UNIQUE NOT NULL   -- 예: kaist.ac.kr
+);
+
+-- 학교 안의 권역
+CREATE TABLE zones (
+  id        SERIAL PRIMARY KEY,
+  school_id INT NOT NULL REFERENCES schools(id),
+  name      VARCHAR(40) NOT NULL              -- 예: 북측
+);
+
+-- 기숙사
 CREATE TABLE dorms (
-  id    SERIAL PRIMARY KEY,
-  zone  VARCHAR(40) NOT NULL,          -- 권역 (예: 1권역)
-  name  VARCHAR(60) NOT NULL           -- 기숙사 이름
+  id      SERIAL PRIMARY KEY,
+  zone_id INT NOT NULL REFERENCES zones(id),
+  name    VARCHAR(60) NOT NULL
 );
 
--- 사용자
+-- 사용자 (비밀번호와 인증번호는 Supabase Auth가 관리)
 CREATE TABLE users (
-  id            SERIAL PRIMARY KEY,
-  email         VARCHAR(120) UNIQUE NOT NULL,  -- 학교 도메인만 허용 (앱·서버 양쪽 검증)
-  password_hash VARCHAR(255) NOT NULL,
-  nickname      VARCHAR(30)  NOT NULL,
-  dorm_id       INT REFERENCES dorms(id),
-  created_at    TIMESTAMPTZ  NOT NULL DEFAULT now()
-);
-
--- 가입용 6자리 인증번호 (5~10분 유효, 1회용)
-CREATE TABLE email_verifications (
-  id         SERIAL PRIMARY KEY,
-  email      VARCHAR(120) NOT NULL,
-  code       CHAR(6)      NOT NULL,
-  expires_at TIMESTAMPTZ  NOT NULL,
-  verified   BOOLEAN      NOT NULL DEFAULT false,
+  id         UUID PRIMARY KEY REFERENCES auth.users(id) ON DELETE CASCADE,
+  email      VARCHAR(120) UNIQUE NOT NULL,
+  nickname   VARCHAR(30)  UNIQUE NOT NULL,
+  dorm_id    INT NOT NULL REFERENCES dorms(id),
   created_at TIMESTAMPTZ  NOT NULL DEFAULT now()
 );
-CREATE INDEX idx_verif_email ON email_verifications(email);
 
 -- 팟
 CREATE TABLE pots (
   id          SERIAL PRIMARY KEY,
-  owner_id    INT NOT NULL REFERENCES users(id),        -- 총대
+  owner_id    UUID NOT NULL REFERENCES users(id),        -- 총대
   category    VARCHAR(20) NOT NULL
               CHECK (category IN ('single','daiso','delivery','laundry','etc')),
   title       VARCHAR(100) NOT NULL,
@@ -441,7 +455,7 @@ CREATE TABLE daiso_buys (
 CREATE TABLE pot_members (
   id        SERIAL PRIMARY KEY,
   pot_id    INT NOT NULL REFERENCES pots(id) ON DELETE CASCADE,
-  user_id   INT NOT NULL REFERENCES users(id),
+  user_id   UUID NOT NULL REFERENCES users(id),
   quantity  INT NOT NULL DEFAULT 1,           -- 단일 품목에서 고른 수량
   item_pay  VARCHAR(10) NOT NULL DEFAULT 'unpaid'
             CHECK (item_pay IN ('unpaid','pending','confirmed')),   -- 상품값 입금
@@ -473,7 +487,7 @@ CREATE TABLE daiso_items (
 CREATE TABLE comments (
   id         SERIAL PRIMARY KEY,
   pot_id     INT NOT NULL REFERENCES pots(id) ON DELETE CASCADE,
-  user_id    INT NOT NULL REFERENCES users(id),
+  user_id    UUID NOT NULL REFERENCES users(id),
   visibility VARCHAR(8) NOT NULL
              CHECK (visibility IN ('public','members')),
   parent_id  INT REFERENCES comments(id),  -- 답글(총대 답변 등)
@@ -500,7 +514,7 @@ CREATE TABLE refunds (
 -- (선택) 커뮤니티
 CREATE TABLE community_posts (
   id         SERIAL PRIMARY KEY,
-  author_id  INT NOT NULL REFERENCES users(id),
+  author_id  UUID NOT NULL REFERENCES users(id),
   type       VARCHAR(10) NOT NULL CHECK (type IN ('question','recruit')),
   dorm_id    INT REFERENCES dorms(id),
   scope      VARCHAR(10) NOT NULL DEFAULT 'dorm' CHECK (scope IN ('dorm','zone')),
@@ -512,11 +526,13 @@ CREATE TABLE community_posts (
 CREATE TABLE community_comments (
   id         SERIAL PRIMARY KEY,
   post_id    INT NOT NULL REFERENCES community_posts(id) ON DELETE CASCADE,
-  author_id  INT NOT NULL REFERENCES users(id),
+  author_id  UUID NOT NULL REFERENCES users(id),
   body       TEXT NOT NULL,
   created_at TIMESTAMPTZ NOT NULL DEFAULT now()
 );
 ```
+
+> 실제로 적용한 SQL은 `backend/db/schema.sql`, 학교·권역·기숙사 데이터는 `backend/db/seed.sql`에 있습니다. 허용한 학교 메일인지는 `check_signup_domain` 함수를 Supabase의 Before User Created Hook에 연결해 한 번 더 검사합니다.
 
 > **동시성 주의:** 마지막 한 자리에 두 명이 동시에 참여할 수 있으므로, 참여 저장은 트랜잭션 안에서 팟 행을 잠그고(`SELECT ... FOR UPDATE`) 남은 자리를 확인한 뒤 진행합니다. (회고에 쓰기 좋은 소재)
 
@@ -525,24 +541,28 @@ CREATE TABLE community_comments (
 ## API 문서
 
 - **Base URL:** `/api`
-- **인증:** 로그인 후 세션 쿠키(또는 JWT). 아래 '인증' 열의 🔒는 로그인 필요, 👑은 해당 팟의 총대만.
+- **인증:** 로그인하면 Supabase Auth의 토큰을 `HttpOnly` 쿠키(`access_token`, `refresh_token`)에 담습니다. 아래 '인증' 열의 🔒는 로그인 필요, 👑은 해당 팟의 총대만.
 - **공통 에러 형식:** `{ "error": { "code": "STRING", "message": "사람이 읽을 설명" } }`
-- **공통 에러 코드:** `401 UNAUTHORIZED`, `403 FORBIDDEN`, `404 NOT_FOUND`, `409 CONFLICT`, `422 VALIDATION_ERROR`
+- **공통 에러 코드:** `401 UNAUTHORIZED`, `403 FORBIDDEN`, `404 NOT_FOUND`, `409 CONFLICT`, `422 VALIDATION_ERROR`, `429 TOO_MANY_REQUESTS`, `400 INVALID_JSON`, `500 INTERNAL_ERROR`
 
 ### 인증 · 사용자
 
 | Method | Endpoint | 설명 | 요청 | 응답 | 인증 |
 |---|---|---|---|---|---|
 | POST | `/auth/send-code` | 인증번호 발송 | `{ email }` | `{ ok: true }` | — |
-| POST | `/auth/verify-code` | 인증번호 확인 | `{ email, code }` | `{ verified: true }` | — |
-| POST | `/auth/signup` | 가입 | `{ email, code, password, nickname, dormId }` | `{ user }` | — |
-| POST | `/auth/login` | 로그인 | `{ email, password }` | `{ user }` | — |
+| POST | `/auth/verify-code` | 인증번호 확인 | `{ email, code }` | `{ verified: true }` + 쿠키 | — |
+| POST | `/auth/signup` | 가입 | `{ password, nickname, dormId }` | `{ user }` (201) | 메일 인증 쿠키 |
+| POST | `/auth/login` | 로그인 | `{ email, password }` | `{ user }` + 쿠키 | — |
 | POST | `/auth/logout` | 로그아웃 | — | `{ ok: true }` | 🔒 |
 | GET | `/me` | 내 정보 | — | `{ user, myPots, joinedPots }` | 🔒 |
 | PATCH | `/me` | 내 정보 수정 | `{ nickname?, dormId? }` | `{ user }` | 🔒 |
-| GET | `/dorms` | 기숙사·권역 목록 | — | `{ dorms: [...] }` | — |
+| GET | `/dorms` | 학교·권역·기숙사 목록 | — | `{ dorms: [{ id, name, zoneId, zoneName, schoolId, schoolName }] }` | — |
 
-- **에러:** `send-code` 학교 도메인이 아니면 `422`. `verify-code` 만료·불일치 `422 CODE_INVALID`. `signup` 이메일 미인증 `403`, 닉네임 중복 `409`. `login` 불일치 `401`.
+- **user:** 가입·로그인은 `{ id, email, nickname, dormId }`, `/me`는 여기에 `dormName, zoneId, zoneName, schoolId, schoolName`을 더합니다. `id`는 UUID 문자열입니다.
+- **가입 순서:** `send-code` → `verify-code` → `signup`. 이메일은 `verify-code`가 준 쿠키에서 확인하므로 `signup` 요청에는 보내지 않습니다.
+- **입력 규칙:** 비밀번호 8~72자, 닉네임 1~30자(중복 불가), 기숙사는 메일 도메인에 해당하는 학교의 기숙사만 가능합니다.
+- **`/me`:** `myPots`, `joinedPots`는 팟 기능을 만들기 전까지 빈 배열입니다.
+- **에러:** `send-code` 허용한 학교 도메인이 아니면 `422`. `verify-code` 만료·불일치 `422 CODE_INVALID`. `signup` 이메일 미인증 `403`, 이미 가입했거나 닉네임 중복 `409`. `login` 불일치 `401`, 가입을 마치지 않았으면 `403`. `PATCH /me` 바꿀 내용이 없거나 다른 학교 기숙사면 `422`, 닉네임 중복 `409`. 요청이 너무 잦으면 `429`.
 
 ### 팟
 
@@ -630,8 +650,8 @@ npm run dev
 
 | 분류 | 사용 기술 |
 |---|---|
-| Frontend | Next.js (반응형, 모바일 우선) |
-| Backend | Next.js Route Handlers (API는 직접 구현) |
+| Frontend | React + Vite (반응형, 모바일 우선) |
+| Backend | Node.js + Express (API는 직접 구현) |
 | Database | Supabase (PostgreSQL) |
 | 인증·파일 | Supabase Auth(로그인), Supabase Storage(장바구니 캡처 — 대조 후 폐기) |
 | Deployment | Vercel (프론트·API) + Supabase (DB) · 안 되면 학교 VM으로 전환 |
