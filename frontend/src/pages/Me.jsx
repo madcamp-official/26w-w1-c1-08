@@ -18,7 +18,7 @@ function Profile({ user }) {
   const { busy, run } = useAction()
   const [nickname, setNickname] = useState(user.nickname)
   const [dormId, setDormId] = useState(String(user.dorm.id))
-  const { data: pots, error, reload } = useLoad(() => api.pots({ mine: 'true', open: 'false' }), [user.id])
+  const { data: pots, error, reload } = useLoad(() => api.pots({ mine: 'true', status: 'ALL' }), [user.id])
 
   const save = (e) => {
     e.preventDefault()

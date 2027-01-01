@@ -1,4 +1,4 @@
-// Vercel이 /api/products/capture, read-link, match 요청마다 실행합니다.
+// Vercel이 /api/products/capture, read-link, match, stock, track 요청마다 실행합니다.
 import { handle } from '../../app.js'
 
 export default { fetch: handle }

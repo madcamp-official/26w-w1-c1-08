@@ -2,10 +2,13 @@
 import { MODEL, explain, readCart } from './readCart.js'
 import { findProduct } from './findProduct.js'
 import { readLink } from './readLink.js'
+import { checkStock } from './checkStock.js'
+import { trackParcel } from './trackParcel.js'
 
 const DAILY_LIMIT = Number(process.env.CAPTURE_DAILY_LIMIT || 50) // 하루에 AI를 부르는 최대 횟수. Vercel에서는 서버가 여러 개 뜰 수 있어 어림값입니다.
 const MAX_BODY = 4.5 * 1024 * 1024 // Vercel이 한 번에 받는 최대 크기
 const MAX_IMAGES = 8
+const MAX_STOCK = 100 // 한 번에 재고를 확인하는 상품 수
 const TYPES = ['image/jpeg', 'image/png', 'image/webp']
 
 let day = ''
@@ -63,7 +66,20 @@ async function match({ name, price }) {
   return { product }
 }
 
-const routes = { capture, 'read-link': link, match }
+// 지금 택배로 살 수 있는지 확인합니다. 확인하지 못한 상품은 UNKNOWN입니다.
+async function stock({ pdNos }) {
+  const valid = Array.isArray(pdNos) && pdNos.length >= 1 && pdNos.length <= MAX_STOCK && pdNos.every((n) => typeof n === 'string' && /^\d{1,20}$/.test(n))
+  if (!valid) throw new Fail(400, 'INVALID_INPUT', '상품 번호를 보내 주세요.')
+  return { items: await checkStock([...new Set(pdNos)]) }
+}
+
+// 배송 상태를 확인합니다. code는 스마트택배의 택배사 코드입니다.
+async function track({ code, trackingNo }) {
+  if (typeof code !== 'string' || !/^\d{2,3}$/.test(code) || typeof trackingNo !== 'string' || !/^\d{9,14}$/.test(trackingNo)) throw new Fail(400, 'INVALID_INPUT', '택배사와 송장번호를 보내 주세요.')
+  return trackParcel(code, trackingNo)
+}
+
+const routes = { capture, 'read-link': link, match, stock, track }
 
 // request와 response는 브라우저의 fetch와 같은 모양입니다.
 export async function handle(request) {

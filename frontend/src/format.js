@@ -8,6 +8,14 @@ export function timeLeft(iso) {
   return `${Math.floor(minutes / 1440)}일 남음`
 }
 
+export function timeAgo(iso) {
+  const minutes = Math.floor((Date.now() - new Date(iso)) / 60000)
+  if (minutes < 1) return '방금'
+  if (minutes < 60) return `${minutes}분 전`
+  if (minutes < 1440) return `${Math.floor(minutes / 60)}시간 전`
+  return dateTime(iso)
+}
+
 export const dateTime = (iso) =>
   new Date(iso).toLocaleString('ko-KR', { month: 'long', day: 'numeric', weekday: 'short', hour: 'numeric', minute: '2-digit' })
 
@@ -26,3 +34,6 @@ export function safeUrl(text) {
     return null
   }
 }
+
+// 한 가지 상품 팟의 한 개 금액: (상품 전체 가격 + 배송비) ÷ 상품 전체 개수. 1원 아래는 반올림합니다.
+export const pricePerPiece = ({ itemPrice, shippingFee, goalQuantity }) => Math.max(1, Math.round((Number(itemPrice) + Number(shippingFee)) / Number(goalQuantity)))

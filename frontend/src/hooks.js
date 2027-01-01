@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useRef, useState } from 'react'
+import { useCallback, useEffect, useRef, useState, useSyncExternalStore } from 'react'
 import { useToast } from './toast'
 
 // 데이터를 불러옵니다. every를 주면 그 간격(밀리초)마다 다시 불러옵니다.
@@ -47,3 +47,11 @@ export function useAction(after) {
   }
   return { busy, run }
 }
+
+// PC처럼 넓은 화면인지. styles.css에서 휴대폰 탭이 나오는 너비와 같아야 합니다.
+const wideScreen = window.matchMedia('(min-width: 721px)')
+const watchWidth = (listener) => {
+  wideScreen.addEventListener('change', listener)
+  return () => wideScreen.removeEventListener('change', listener)
+}
+export const useWide = () => useSyncExternalStore(watchWidth, () => wideScreen.matches)
