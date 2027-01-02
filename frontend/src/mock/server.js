@@ -516,6 +516,10 @@ const routes = [
     ] }]
   }],
   // 체험 모드의 예시 상품은 모두 살 수 있다고 답합니다.
+  ['POST', '/api/products/read-page', () => {
+    needLogin()
+    return [200, { product: { name: '제주 삼다수, 2L, 12개', category: '식품·음료', count: 12, pieces: 12, packs: 1, price: 13200, shippingFee: null, photo: null } }]
+  }],
   ['POST', '/api/products/stock', ({ body }) => [200, { items: body.pdNos.map((pdNo) => ({ pdNo, status: 'OK', left: 999 })) }]],
   ['POST', '/api/products/lookup', async ({ body }) => {
     needLogin()

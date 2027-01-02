@@ -7,6 +7,8 @@ const ICONS = {
   pay: 'M3 7h18v11H3zM3 11h18M7 15h3',
   mine: 'M6 8h12l1 12H5zM9 8a3 3 0 0 1 6 0',
   talk: 'M4 5h16v11H10l-5 4v-4H4z',
+  item: 'M4 8l8-4 8 4v8l-8 4-8-4zM4 8l8 4 8-4M12 12v8',
+  recruit: 'M9 11a3.5 3.5 0 1 0 0-7 3.5 3.5 0 0 0 0 7M3 20v-1a6 6 0 0 1 12 0v1M18 8v6M15 11h6',
 }
 
 // 휴대폰에서 팟 상세를 나눠 보는 탭입니다. 모두 그려 두고 CSS로 하나만 보여 주므로 쓰던 글과 읽은 캡처가 그대로 남습니다.
@@ -55,9 +57,9 @@ export function usePotTab(pot, blocked) {
   return { tabs, tab, open }
 }
 
-export default function PotTabs({ tabs, tab, open }) {
+export default function PotTabs({ tabs, tab, open, label = '팟 화면' }) {
   return (
-    <nav className="tabbar" aria-label="팟 화면">
+    <nav className="tabbar" aria-label={label}>
       {tabs.map(({ key, name, badge }) => (
         <button key={key} type="button" aria-current={tab === key ? 'page' : undefined} onClick={() => open(key)}>
           <svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d={ICONS[key]} /></svg>

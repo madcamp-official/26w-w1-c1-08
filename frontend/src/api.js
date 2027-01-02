@@ -12,7 +12,7 @@ export class ApiError extends Error {
 }
 
 async function request(method, path, body) {
-  const realCapture = import.meta.env.VITE_CAPTURE_API === 'true' && ['/api/products/capture', '/api/products/stock'].includes(path)
+  const realCapture = import.meta.env.VITE_CAPTURE_API === 'true' && ['/api/products/capture', '/api/products/read-page', '/api/products/stock'].includes(path)
   if (import.meta.env.VITE_USE_MOCK === 'true' && !realCapture) {
     const { handle } = await import('./mock/server')
     const res = await handle(method, path, body)
@@ -64,6 +64,7 @@ export const api = {
   pot: (id) => get(`/api/pots/${id}`),
   lookupProduct: (form) => post('/api/products/lookup', form), // { url }, { pdNo }, 번호를 모를 때 { name, price }
   readCapture: (images, potId) => post('/api/products/capture', { images, potId }),
+  readPage: (images) => post('/api/products/read-page', { images }), // 쇼핑몰 상품 화면 캡처: { product: { name, category, count, pieces, packs, price, shippingFee, photo } }. 못 읽은 값은 null
   stock: (pdNos) => post('/api/products/stock', { pdNos }), // 화면은 stock.js의 checkStock으로 부릅니다.
   join: (id, form) => post(`/api/pots/${id}/members`, form),
   setMyItems: (id, items) => request('PATCH', `/api/pots/${id}/members/me`, { items }), // 총대가 담은 상품을 통째로 바꿈: [{ pdNo, quantity }]. 비우면 내 몫이 빠집니다.

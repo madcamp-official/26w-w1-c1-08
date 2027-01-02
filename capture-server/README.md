@@ -17,7 +17,7 @@
 ## 잘 안 될 때
 
 - `npm run check`: 키와 모델이 되는지 확인합니다.
-- `npm run check -- 사진.png`: 캡처 한 장을 화면 없이 바로 읽어 봅니다.
+- `npm run check -- 사진.png`: 장바구니 캡처 한 장을 화면 없이 바로 읽어 봅니다. 상품 화면 캡처는 뒤에 `상품`을 붙입니다.
 - `gemini-3.8-flash`가 붐비면(503) `gemini-3.5-flash-lite`로 한 번 더 읽습니다. 모델은 `.env`의 `CAPTURE_MODEL`과 `CAPTURE_BACKUP_MODEL`로 바꿉니다.
 - 서버를 켠 터미널에 `캡처 읽기 시작`, `완료`, `실패`와 걸린 시간이 나옵니다.
 
@@ -44,6 +44,15 @@ npx vercel --prod
 - 받는 값: `{ "items": [{ "name": "상품", "price": 2000, "quantity": 3, "needsCheck": false }] }`
 - `needsCheck`는 읽지 못한 값이 있거나 `가격 × 수량`이 총 금액과 다르면 `true`입니다. 가격을 읽지 못하면 `price`가 `null`입니다.
 
+`POST /api/products/read-page`
+
+- 쿠팡, 네이버 같은 쇼핑몰의 상품 화면 캡처에서 상품 하나를 읽습니다. 쇼핑몰에는 접속하지 않습니다.
+- 보내는 값: `capture`와 같습니다.
+- 받는 값: `{ "product": { "name": "생수, 2L, 12개", "category": "식품·음료", "count": 12, "pieces": 12, "packs": 1, "price": 10800, "shippingFee": 0, "photo": { "image": 0, "box": [120, 40, 620, 480] } } }`
+- `count`는 나눠 가질 낱개 수(`pieces × packs`)이고 `price`는 그만큼 사는 값입니다. 읽지 못한 값은 `null`입니다.
+- `photo`는 상품 사진의 위치입니다. `image`는 몇 번째 사진인지, `box`는 `[위, 왼쪽, 아래, 오른쪽]`을 0~1000으로 나타냅니다. 자르는 일은 화면이 합니다.
+- 상품 화면이 아니면 `product`가 `null`입니다.
+
 `POST /api/products/read-link`
 
 - 보내는 값: `{ "pdNo": "1087892" }`
@@ -56,4 +65,4 @@ npx vercel --prod
 - 캡처에는 상품 번호가 없어서, 다이소몰에서 이름과 가격이 모두 같은 상품이 하나일 때만 번호를 붙입니다. 못 찾으면 `product`가 `null`이고 이름으로만 담깁니다.
 - 다이소몰이 문서로 공개한 API가 아니라서 바뀌거나 막힐 수 있습니다.
 
-`readCart.js`가 AI를 부르고 계산을 확인합니다. 백엔드가 정해지면 이 파일의 내용을 옮기고, 로그인한 사람만 부르도록 막고 한 사람당 횟수도 제한합니다.
+`askAI.js`가 AI를 부르고, `readCart.js`와 `readPage.js`가 읽은 값을 확인합니다. 백엔드가 정해지면 이 파일들의 내용을 옮기고, 로그인한 사람만 부르도록 막고 한 사람당 횟수도 제한합니다.

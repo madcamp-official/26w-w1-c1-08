@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from 'react'
 import { api } from '../api'
 import { FREE_SHIPPING, HOLD_MINUTES } from '../config'
-import { dateTime, safeUrl, won } from '../format'
+import { dateTime, safeUrl, shopName, won } from '../format'
 import { useAction, useLoad } from '../hooks'
 import { checkStock } from '../stock'
 import { useToast } from '../toast'
@@ -224,7 +224,7 @@ function Order({ pot, action }) {
   return (
     <>
       <h2 ref={title} tabIndex={-1}>{daiso ? '결제하기' : '주문할 상품'}</h2>
-      {!daiso && <p><a className="btn" href={safeUrl(pot.link) ?? undefined} target="_blank" rel="noopener noreferrer">상품 열기</a></p>}
+      {!daiso && <p><a className="btn" href={safeUrl(pot.link) ?? undefined} target="_blank" rel="noopener noreferrer">{shopName(pot.link)}에서 상품 열기</a></p>}
       <div className="say">{daiso
         ? <>결제 화면의 상품 금액이 <b>{won(got)}</b>인지 확인해 주세요.</>
         : <>결제 금액이 <b>{won(cost)}</b>인지 확인해 주세요.<br /><small>상품 {won(pot.itemPrice)}, 배송비 {won(pot.shippingFee)}. 모인 금액은 {won(got)}이에요.</small></>}</div>

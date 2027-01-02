@@ -1,16 +1,20 @@
 import { useState } from 'react'
+import { flushSync } from 'react-dom'
 import { useNavigate } from 'react-router'
 import { api } from '../api'
 import { useAuth } from '../auth'
-import { CATEGORIES, DEFAULT_HOURS, FREE_SHIPPING, KINDS, LIMIT_HOURS, SHIPPING_FEE, TOTAL_HOURS, WAIT_HOURS } from '../config'
-import { duration, pricePerPiece, safeUrl, toInputTime, won } from '../format'
+import { CATEGORIES, DEFAULT_HOURS, FREE_SHIPPING, KINDS, LIMIT_HOURS, MAX_PHOTOS, SHIPPING_FEE, TOTAL_HOURS, WAIT_HOURS } from '../config'
+import { duration, pricePerPiece, safeUrl, shopName, toInputTime, won } from '../format'
 import { useNow } from '../hooks'
 import { lastList } from '../lastList'
 import { KindIcon } from '../components/KindIcon'
 import { PhotoPicker } from '../components/Photos'
+import PotTabs from '../components/PotTabs'
+import ProductCapture from '../components/ProductCapture'
 import { Field, NumberField } from '../components/ui'
 
 const HOUR = 3600000
+const TABS = [{ key: 'item', name: '상품' }, { key: 'recruit', name: '모집' }] // 휴대폰에서 '한 가지 상품 나눠 사기'를 나눠 적는 탭
 
 export default function NewPot() {
   const { user } = useAuth()
@@ -26,7 +30,10 @@ export default function NewPot() {
   const [errors, setErrors] = useState({}) // 입력칸 이름 → 고칠 점
   const [photos, setPhotos] = useState([])
   const [reading, setReading] = useState(false) // 고른 사진을 줄이는 중
+  const [capturing, setCapturing] = useState(true) // 상품 화면 캡처 칸이 열려 있음. 이때 Ctrl+V는 캡처 칸이 받습니다.
+  const [auto, setAuto] = useState({}) // 캡처에서 채운 값. 다시 읽으면 이것만 새것으로 바꿉니다.
   const [busy, setBusy] = useState(false)
+  const [tab, setTab] = useState('item')
 
   const now = useNow()
   const deadlineFrom = (time) => (form.deadline === null ? time + DEFAULT_HOURS[form.kind] * HOUR : new Date(form.deadline).getTime())
@@ -40,21 +47,53 @@ export default function NewPot() {
   }
   const bind = (name) => ({ value: form[name], error: errors[name], onChange: (e) => update({ [name]: e.target.value }) })
 
+  // 상품 화면 캡처에서 읽은 값으로 칸을 채웁니다. 직접 쓴 제목과 직접 올린 사진은 그대로 둡니다.
+  const fill = (product, photo) => {
+    const title = !form.title.trim() || form.title === auto.title ? shorten(product.name, 40) : form.title
+    const values = { category: product.category, goalQuantity: product.count, itemPrice: product.price, shippingFee: product.shippingFee }
+    for (const key in values) {
+      if (values[key] !== null) values[key] = String(values[key])
+      else if (form[key] === auto.values?.[key] && key !== 'category') values[key] = '' // 앞 캡처에서 읽은 값이 남지 않게 비웁니다.
+      else values[key] = form[key]
+    }
+    setForm({ ...form, title, ...values })
+    setErrors({})
+    const mine = photos.filter((p) => p !== auto.photo)
+    const added = photo && mine.length < MAX_PHOTOS
+    if (photo || auto.photo) setPhotos(added ? [photo, ...mine] : mine)
+    setAuto({ values, title: title === form.title && title !== auto.title ? undefined : title, photo: added ? photo : undefined })
+  }
+
   const scopes = form.kind === 'WASH'
     ? [['DORM', `${user.dorm.name}만`]]
     : [['ZONE', `${user.zone.name} 전체`], ['DORM', `${user.dorm.name}만`]]
   const scope = scopes.some(([key]) => key === form.scope) ? form.scope : scopes[0][0]
 
+  const open = (key) => {
+    flushSync(() => setTab(key)) // 탭을 바로 그려야 맨 위로 올리거나 칸을 가리킬 수 있습니다.
+    window.scrollTo(0, 0)
+  }
+  // 비었거나 잘못 적은 첫 칸이 가려진 탭에 있으면 그 탭을 엽니다. 그러면 브라우저가 그 칸을 짚어 줍니다.
+  const showInvalid = (e) => {
+    if (e.target === e.currentTarget.querySelector('input:invalid, select:invalid, textarea:invalid') && !e.target.offsetParent) open(e.target.closest('[data-in]').dataset.in)
+  }
+
   const submit = async (e) => {
     e.preventDefault()
+    const page = e.currentTarget
+    if (!page.querySelector('.go[type=submit]').offsetParent) return open('recruit') // 상품 탭에서 Enter를 눌렀을 때
     const found = {}
     const deadline = deadlineFrom(Date.now())
     if (!(deadline > Date.now())) found.deadline = '지금보다 늦은 시간으로 정해 주세요.'
     else if (deadline > Date.now() + LIMIT_HOURS[form.kind] * HOUR) found.deadline = `지금부터 ${LIMIT_HOURS[form.kind] / 24}일 안으로 정해 주세요.`
     if (single && !safeUrl(form.link)) found.link = 'https://로 시작하는 상품 링크를 넣어 주세요.'
     if (single && Number(form.perUserLimit) > Number(form.goalQuantity)) found.perUserLimit = '상품 전체 개수보다 많을 수 없어요.'
-    setErrors(found)
-    if (Object.keys(found).length) return
+    flushSync(() => setErrors(found))
+    if (Object.keys(found).length) {
+      if (single) open(found.link || found.perUserLimit ? 'item' : 'recruit')
+      page.querySelector('[aria-invalid=true]')?.focus()
+      return
+    }
 
     setBusy(true)
     try {
@@ -75,64 +114,80 @@ export default function NewPot() {
   }
 
   return (
-    <form className="main middle" onSubmit={submit}>
+    <form className="main middle" data-tab={single ? tab : undefined} onSubmit={submit} onInvalidCapture={showInvalid}>
       <h1>팟 만들기</h1>
-      <div className="kinds" role="group" aria-label="팟 종류">
-        {Object.entries(KINDS).map(([kind, name]) => (
-          <button key={kind} type="button" aria-pressed={form.kind === kind} onClick={() => update({ kind, deadline: null })}>
-            <KindIcon kind={kind} />{name}
-          </button>
-        ))}
-      </div>
-      {buy && (
-        <div className="two" role="group" aria-label="공동구매 방식">
-          <button type="button" aria-pressed={daiso} onClick={() => update({ buyType: 'DAISO' })}>다이소 같이 주문</button>
-          <button type="button" aria-pressed={single} onClick={() => update({ buyType: 'SINGLE' })}>한 가지 상품 나눠 사기</button>
+      <div className="part" data-in="item">
+        <div className="kinds" role="group" aria-label="팟 종류">
+          {Object.entries(KINDS).map(([kind, name]) => (
+            <button key={kind} type="button" aria-pressed={form.kind === kind} onClick={() => update({ kind, deadline: null })}>
+              <KindIcon kind={kind} />{name}
+            </button>
+          ))}
         </div>
-      )}
-      <Field label="제목" required maxLength="40" placeholder="어떤 팟인지 한눈에 보이게" {...bind('title')} />
-      {buy && <PhotoPicker photos={photos} onChange={setPhotos} reading={reading} setReading={setReading} />}
-      {single && (
-        <>
-          <Field label="상품 링크" type="url" required maxLength="500" placeholder="https://" {...bind('link')} />
-          <Field as="select" label="품목 종류" {...bind('category')}>{CATEGORIES.map((c) => <option key={c}>{c}</option>)}</Field>
-          <div className="box stack">
-            <div>
-              <h3>수량과 가격</h3>
-              <p className="sub">한 번에 주문한 상품을 여러 명이 나눠 사요. 예를 들어 24병에 16,800원인 생수는 한 병에 700원씩 나눠요.</p>
-            </div>
-            <div className="two">
-              <Field label="상품 전체 개수" type="number" required min="1" max="999" placeholder="예: 24" hint="나눠 가질 낱개를 모두 센 수예요." {...bind('goalQuantity')} />
-              <Field label="상품 전체 가격(원)" type="number" required min="1" max="10000000" placeholder="예: 16800" hint="전체 개수를 사는 값이에요. 배송비는 빼 주세요." {...bind('itemPrice')} />
-              <Field label="배송비(원)" type="number" required min="0" max="100000" placeholder="예: 3000" hint="무료배송이면 0을 적어 주세요." {...bind('shippingFee')} />
-              <Field label="한 사람이 살 수 있는 최대 개수" type="number" required min="1" max="999" placeholder="예: 4" hint="한 명이 너무 많이 가져가지 않게 정해요." {...bind('perUserLimit')} />
-            </div>
-            <Sum form={form} />
+        {buy && (
+          <div className="two" role="group" aria-label="공동구매 방식">
+            <button type="button" aria-pressed={daiso} onClick={() => update({ buyType: 'DAISO' })}>다이소 같이 주문</button>
+            <button type="button" aria-pressed={single} onClick={() => update({ buyType: 'SINGLE' })}>한 가지 상품 나눠 사기</button>
           </div>
-        </>
-      )}
-      {!single && (
-        <NumberField label="최대 인원" unit="명" min={2} max={30} value={form.maxMembers} onChange={(maxMembers) => update({ maxMembers })}
-          hint={buy ? '총대도 상품을 담으면 인원에 포함돼요.' : '총대도 인원에 포함돼요.'} />
-      )}
-      {buy && <Field label="입금받을 계좌" required maxLength="60" autoComplete="off" placeholder="은행 이름과 계좌번호" hint="참여한 사람에게만 보여요." {...bind('bankAccount')} />}
-      {daiso && <p className="sub">마감 때 {won(FREE_SHIPPING)}이 안 되면 배송비 {won(SHIPPING_FEE)}을 나누거나 총대가 낼 수 있고, 모집 기간을 연장할 수도 있어요.</p>}
-      <div className="two">
-        <Field as="select" label="모집 범위" value={scope} onChange={(e) => update({ scope: e.target.value })}>
-          {scopes.map(([key, name]) => <option key={key} value={key}>{name}</option>)}
-        </Field>
-        <Field label="만날 장소" required maxLength="40" placeholder={`${user.dorm.name} 1층 로비`} {...bind('place')} />
+        )}
+        {single && <ProductCapture open={capturing} setOpen={setCapturing} onRead={fill} />}
+        <Field label="제목" required maxLength="40" placeholder="어떤 팟인지 한눈에 보이게" {...bind('title')} />
+        {buy && <PhotoPicker photos={photos} onChange={setPhotos} reading={reading} setReading={setReading} canPaste={!(single && capturing)} />}
+        {single && (
+          <>
+            <Field label="상품 링크" type="url" required maxLength="500" placeholder="https://" {...bind('link')}
+              hint={shopName(form.link) ? `${shopName(form.link)} 상품이에요.` : '쿠팡, 네이버 같은 쇼핑몰의 상품 주소를 붙여 넣어 주세요.'}
+              onChange={(e) => update({ link: e.target.value.match(/https?:\/\/\S+/)?.[0] ?? e.target.value })} />
+            <Field as="select" label="품목 종류" {...bind('category')}>{CATEGORIES.map((c) => <option key={c}>{c}</option>)}</Field>
+            <div className="box stack">
+              <div>
+                <h3>수량과 가격</h3>
+                <p className="sub">한 번에 주문한 상품을 여러 명이 나눠 사요. 예를 들어 24병에 16,800원인 생수는 한 병에 700원씩 나눠요.</p>
+              </div>
+              <div className="two">
+                <Field label="상품 전체 개수" type="number" required min="1" max="999" placeholder="예: 24" hint="나눠 가질 낱개를 모두 센 수예요." {...bind('goalQuantity')} />
+                <Field label="상품 전체 가격(원)" type="number" required min="1" max="10000000" placeholder="예: 16800" hint="전체 개수를 사는 값이에요. 배송비는 빼 주세요." {...bind('itemPrice')} />
+                <Field label="배송비(원)" type="number" required min="0" max="100000" placeholder="예: 3000" hint="무료배송이면 0을 적어 주세요." {...bind('shippingFee')} />
+                <Field label="한 사람이 살 수 있는 최대 개수" type="number" required min="1" max="999" placeholder="예: 4" hint="한 명이 너무 많이 가져가지 않게 정해요." {...bind('perUserLimit')} />
+              </div>
+              <Sum form={form} />
+            </div>
+          </>
+        )}
+        {single && <button type="button" className="go wide only-phone" onClick={() => open('recruit')}>다음</button>}
       </div>
-      <div className="stack tight">
-        <Field label="모집 마감" type="datetime-local" required value={form.deadline ?? toInputTime(new Date(deadlineFrom(now)))} error={errors.deadline} onChange={(e) => update({ deadline: e.target.value })}
-          hint={`처음에는 최대 ${LIMIT_HOURS[form.kind] / 24}일까지 정할 수 있고, 마감된 뒤에 연장하면 모두 합쳐 ${TOTAL_HOURS[form.kind] / 24}일까지 모집할 수 있어요. 마감되거나 자리가 다 차면 ${WAIT_HOURS[form.kind]}시간 안에 ${form.kind === 'BUY' ? '주문할지 정해' : '팟을 시작해'} 주세요.`} />
-        <Until deadline={deadlineFrom(now)} now={now} limit={LIMIT_HOURS[form.kind]} />
+      <div className="part" data-in="recruit">
+        {!single && (
+          <NumberField label="최대 인원" unit="명" min={2} max={30} value={form.maxMembers} onChange={(maxMembers) => update({ maxMembers })}
+            hint={buy ? '총대도 상품을 담으면 인원에 포함돼요.' : '총대도 인원에 포함돼요.'} />
+        )}
+        {buy && <Field label="입금받을 계좌" required maxLength="60" autoComplete="off" placeholder="은행 이름과 계좌번호" hint="참여한 사람에게만 보여요." {...bind('bankAccount')} />}
+        {daiso && <p className="sub">마감 때 {won(FREE_SHIPPING)}이 안 되면 배송비 {won(SHIPPING_FEE)}을 나누거나 총대가 낼 수 있고, 모집 기간을 연장할 수도 있어요.</p>}
+        <div className="two">
+          <Field as="select" label="모집 범위" value={scope} onChange={(e) => update({ scope: e.target.value })}>
+            {scopes.map(([key, name]) => <option key={key} value={key}>{name}</option>)}
+          </Field>
+          <Field label="만날 장소" required maxLength="40" placeholder={`${user.dorm.name} 1층 로비`} {...bind('place')} />
+        </div>
+        <div className="stack tight">
+          <Field label="모집 마감" type="datetime-local" required value={form.deadline ?? toInputTime(new Date(deadlineFrom(now)))} error={errors.deadline} onChange={(e) => update({ deadline: e.target.value })}
+            hint={`처음에는 최대 ${LIMIT_HOURS[form.kind] / 24}일까지 정할 수 있고, 마감된 뒤에 연장하면 모두 합쳐 ${TOTAL_HOURS[form.kind] / 24}일까지 모집할 수 있어요. 마감되거나 자리가 다 차면 ${WAIT_HOURS[form.kind]}시간 안에 ${form.kind === 'BUY' ? '주문할지 정해' : '팟을 시작해'} 주세요.`} />
+          <Until deadline={deadlineFrom(now)} now={now} limit={LIMIT_HOURS[form.kind]} />
+        </div>
+        <Field as="textarea" label="설명" maxLength="300" {...bind('description')} />
+        {errors.form && <p className="error" role="alert">{errors.form}</p>}
+        <button type="submit" className="go wide" disabled={busy || (buy && reading)}>팟 열기</button>
       </div>
-      <Field as="textarea" label="설명" maxLength="300" {...bind('description')} />
-      {errors.form && <p className="error" role="alert">{errors.form}</p>}
-      <button className="go wide" disabled={busy || (buy && reading)}>팟 열기</button>
+      {single && <PotTabs label="팟 만들기 단계" tabs={TABS} tab={tab} open={open} />}
     </form>
   )
+}
+
+// 긴 상품 이름을 낱말 사이에서 자릅니다.
+function shorten(name, max) {
+  if (name.length <= max) return name
+  const cut = name.slice(0, max + 1)
+  return cut.slice(0, cut.lastIndexOf(' ') > max / 2 ? cut.lastIndexOf(' ') : max).replace(/[\s,/(-]+$/, '')
 }
 
 // 고른 마감 시간이 지금부터 얼마 뒤인지 알려 줍니다.

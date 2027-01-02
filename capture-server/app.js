@@ -1,5 +1,7 @@
 // 요청을 받아 답을 만드는 곳입니다. 내 컴퓨터(server.js)와 Vercel(api/products/[action].js)이 함께 씁니다.
-import { MODEL, explain, readCart } from './readCart.js'
+import { MODEL, explain } from './askAI.js'
+import { readCart } from './readCart.js'
+import { readPage } from './readPage.js'
 import { findProduct } from './findProduct.js'
 import { readLink } from './readLink.js'
 import { checkStock } from './checkStock.js'
@@ -21,10 +23,11 @@ class Fail extends Error {
   }
 }
 
-async function capture({ images }) {
+// 캡처를 확인하고 AI로 읽습니다. 사진은 저장하지 않습니다.
+async function read(images, reader) {
   const valid = Array.isArray(images) && images.length >= 1 && images.length <= MAX_IMAGES &&
     images.every((i) => TYPES.includes(i?.type) && typeof i.data === 'string' && /^[A-Za-z0-9+/]+={0,2}$/.test(i.data))
-  if (!valid) throw new Fail(400, 'INVALID_INPUT', '장바구니 캡처를 올려 주세요.')
+  if (!valid) throw new Fail(400, 'INVALID_INPUT', '캡처를 올려 주세요.')
 
   const today = new Date().toDateString()
   if (day !== today) { day = today; used = 0 }
@@ -36,15 +39,19 @@ async function capture({ images }) {
   const size = Math.round(images.reduce((sum, i) => sum + i.data.length * 0.75, 0) / 1024)
   console.log(`캡처 읽기 시작: 사진 ${images.length}조각, ${size}KB, ${MODEL}`)
   try {
-    const items = await readCart(images) // 사진은 저장하지 않습니다.
-    console.log(`캡처 읽기 완료: 상품 ${items.length}개, ${seconds()}`)
-    return { items }
+    const result = await reader(images)
+    console.log(`캡처 읽기 완료: ${Array.isArray(result) ? `상품 ${result.length}개, ` : ''}${seconds()}`)
+    return result
   } catch (e) {
     console.error(`캡처 읽기 실패 (${seconds()}): ${e.name}: ${e.message}`)
     const { status, message } = explain(e)
     throw new Fail(status, 'CAPTURE_FAILED', message)
   }
 }
+
+const capture = async ({ images }) => ({ items: await read(images, readCart) })
+// 쿠팡, 네이버 같은 쇼핑몰의 상품 화면을 읽습니다. 상품 화면이 아니면 product가 null입니다.
+const page = async ({ images }) => ({ product: await read(images, readPage) })
 
 async function link({ pdNo }) {
   if (!/^\d{1,20}$/.test(pdNo)) throw new Fail(400, 'INVALID_INPUT', '다이소몰 상품 링크나 상품 번호를 넣어 주세요.')
@@ -79,7 +86,7 @@ async function track({ code, trackingNo }) {
   return trackParcel(code, trackingNo)
 }
 
-const routes = { capture, 'read-link': link, match, stock, track }
+const routes = { capture, 'read-page': page, 'read-link': link, match, stock, track }
 
 // request와 response는 브라우저의 fetch와 같은 모양입니다.
 export async function handle(request) {

@@ -2,7 +2,7 @@ import { Link, useParams } from 'react-router'
 import { api } from '../api'
 import { useAuth } from '../auth'
 import { KINDS, SHIPPING_FEE, stagesOf } from '../config'
-import { dateTime, won } from '../format'
+import { dateTime, shopName, won } from '../format'
 import { useLoad, useWide } from '../hooks'
 import HostPanel from '../components/HostPanel'
 import JoinPanel from '../components/JoinPanel'
@@ -83,7 +83,7 @@ function PotInfo({ pot, onJoin, children }) {
           <>
             <dt>전체 금액</dt><dd>{won(pot.itemPrice + pot.shippingFee)} <small>상품 {won(pot.itemPrice)}, 배송비 {pot.shippingFee ? won(pot.shippingFee) : '없음'}</small></dd>
             <dt>품목</dt><dd>{pot.category}</dd>
-            <dt>상품</dt><dd><a href={pot.link} target="_blank" rel="noopener noreferrer">상품 페이지 보기</a></dd>
+            <dt>상품</dt><dd><a href={pot.link} target="_blank" rel="noopener noreferrer">{shopName(pot.link)}에서 보기</a></dd>
           </>
         ) : (
           <><dt>인원</dt><dd><Seats pot={pot} /></dd></>
