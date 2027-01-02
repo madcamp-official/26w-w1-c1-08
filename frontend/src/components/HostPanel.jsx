@@ -5,10 +5,12 @@ import { dateTime, safeUrl, shopName, won } from '../format'
 import { useAction, useLoad } from '../hooks'
 import { checkStock } from '../stock'
 import { useToast } from '../toast'
+import AutoCart from './AutoCart'
 import CartCheck from './CartCheck'
 import Extend, { extendBlock, Period } from './Extend'
 import Gathered from './Gathered'
 import ItemPhoto from './ItemPhoto'
+import { Mates, Payers } from './Mates'
 import { HostReceipt } from './Receipt'
 import SoldOut from './SoldOut'
 import Shortfall from './Shortfall'
@@ -37,6 +39,7 @@ export default function HostPanel({ pot, reload }) {
         {buy && pot.stage !== 'DONE' && <div className="part" data-in="pay"><Payments pot={pot} action={action} /></div>}
         <div className="part" data-in="work">
           {!buy && <h2>총대 메뉴</h2>}
+          {buy && <><Payers pot={pot} /><Mates pot={pot} /></>}
           {late && <p><b>모집이 마감됐어요.</b> {alone && '아직 참여한 사람이 없어요. '}{dateTime(pot.decideUntil)}까지 {alone ? '진행하거나 기간을 연장하지 않으면 팟이 취소돼요.' : buy ? '주문하거나 기간을 연장하지 않으면 팟이 취소되고, 받은 돈을 환불해야 해요.' : '시작하거나 기간을 연장하지 않으면 팟이 취소돼요.'}</p>}
           {open && <Period pot={pot} />}
           {open && (buy
@@ -249,10 +252,16 @@ const OrderRow = ({ row, children }) => (
 function FillCart({ pot, rows, mark, action, title, onDone }) {
   const left = rows.filter((r) => !r.carted)
   const setCarted = (row, carted) => mark.run(() => api.setCarted(pot.id, row.pdNo, carted))
+  // 백엔드는 상품을 하나씩 표시하므로 차례로 보냅니다. 중간에 실패하면 표시된 것까지만 남습니다.
+  const allCarted = async () => {
+    if (await mark.run(async () => { for (const row of left) await api.setCarted(pot.id, row.pdNo, true) }, '모두 담은 것으로 표시했어요.')) onDone()
+  }
   return (
     <>
       <h2 ref={title} tabIndex={-1}>주문할 상품 {rows.length - left.length}/{rows.length}</h2>
       <Bar value={rows.length - left.length} max={rows.length} />
+      <AutoCart rows={left} />
+      {left.length > 1 && <ConfirmButton className="wide" disabled={mark.busy || action.busy} confirm={`한 번 더 누르면 ${left.length}가지를 모두 표시해요`} onConfirm={allCarted}>{mark.busy ? '표시하는 중이에요' : '모두 담았어요'}</ConfirmButton>}
       {left.length > 0 ? (
         <div className="say stack">
           <div className="item"><ItemPhoto src={left[0].imageUrl} /><div><h3>{left[0].name}</h3><b className="big">{left[0].quantity}개</b> <span className="sub">{won(left[0].amount)}</span></div></div>

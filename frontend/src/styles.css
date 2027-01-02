@@ -118,6 +118,7 @@ h2:focus{outline:none}
 .check{display:flex;align-items:center;gap:10px}
 .thumb{width:48px;height:48px;border-radius:10px;object-fit:cover}
 .item{display:flex;align-items:center;gap:10px}
+.guide{margin:0;padding-left:20px;display:grid;gap:6px}.guide ul{margin:4px 0 0;padding-left:18px}
 .trial{background:var(--soft);font-size:14px}
 .trial .wrap{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:8px;padding-block:8px}
 .trial label{white-space:nowrap;display:flex;align-items:center;gap:8px;font-size:14px}
@@ -243,6 +244,14 @@ summary:hover{color:var(--ink)}
 .fold summary::before{content:"▸";color:var(--sub)}
 .fold[open] summary::before{rotate:90deg}
 .fold summary::-webkit-details-marker{display:none}
+.mates .mate{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:8px;align-items:center;min-height:44px;padding-block:6px;border-top:1px solid var(--line);font-size:14px;overflow-wrap:anywhere}
+.mates.pay .mate{grid-template-columns:minmax(0,1.2fr) 48px minmax(0,1fr) 92px}
+.mates.pay .mate>:last-child{text-align:right}
+.mates .head{min-height:0;border-top:0;color:var(--sub);font-size:13px}
+.mates .mate small{display:block}
+.mates summary::before{content:none}
+.mates i{font-style:normal;color:var(--sub)}
+.mates ul{list-style:none;margin:0;padding:4px 0 12px;display:grid;gap:8px;font-size:14px}
 .fold .ways{margin:8px 0}
 .my-line{grid-column:1/-1;display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:8px}
 .more-info summary{cursor:pointer;min-height:44px;display:flex;align-items:center;color:var(--sub);font-size:14px}

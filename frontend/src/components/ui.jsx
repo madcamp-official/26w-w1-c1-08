@@ -24,7 +24,7 @@ export function Stepper({ value, min = 0, max = 99, onChange, label }) {
   )
 }
 
-export function CopyButton({ text, children }) {
+export function CopyButton({ text, children, className }) {
   const toast = useToast()
   const copy = async () => {
     try {
@@ -34,7 +34,7 @@ export function CopyButton({ text, children }) {
       toast('복사하지 못했어요. 직접 선택해 주세요.')
     }
   }
-  return <button type="button" onClick={copy}>{children}</button>
+  return <button type="button" className={className} onClick={copy}>{children}</button>
 }
 
 // 되돌릴 수 없는 일은 두 번 눌러야 실행됩니다.
