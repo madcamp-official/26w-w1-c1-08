@@ -11,6 +11,8 @@ import { findPot } from '../pots.js'
 import { addRefund, hasOpenRefund } from '../refunds.js'
 import { fail } from '../utils.js'
 
+const RETRY_HOURS = 1 // 입금 안 됨을 받은 사람이 다시 알릴 때까지 자리를 맡아 두는 시간
+
 const router = Router()
 
 // 참여하기
@@ -167,7 +169,7 @@ router.post('/:id/members/:memberId/confirm', requireAuth, loadPot, async (req, 
   res.json({ members: await findMembers(req.pot.id) })
 })
 
-// 총대가 신청을 거절하기
+// 총대가 신청을 거절하거나, 입금이 안 됐다고 알리기
 router.post('/:id/members/:memberId/reject', requireAuth, loadPot, async (req, res) => {
   if (!req.isOwner) return fail(res, 403, 'FORBIDDEN', '총대만 할 수 있어요.')
 
@@ -175,7 +177,20 @@ router.post('/:id/members/:memberId/reject', requireAuth, loadPot, async (req, r
   const error = await withPotLock(req.pot.id, async (client, pot) => {
     const member = (await findMembers(pot.id, client)).find((m) => m.id === memberId)
     if (!member) return ['NOT_JOINED', '참여자를 찾을 수 없어요.']
-    if (member.status !== 'requested') return ['WRONG_STATUS', '신청 중인 사람만 거절할 수 있어요.']
+    if (!['paid', 'requested'].includes(member.status) || isOver(pot)) {
+      return ['WRONG_STATUS', '지금은 거절할 수 없어요.']
+    }
+
+    // 입금이 안 됐으면 입금 전으로 되돌리기. 적었던 입금자명은 다시 확인할 수 있게 남기기
+    if (member.status === 'paid') {
+      await client.query(
+        `UPDATE pot_members
+         SET status = 'holding', held_until = clock_timestamp() + make_interval(hours => $1)
+         WHERE id = $2`,
+        [RETRY_HOURS, member.id],
+      )
+      return null
+    }
 
     await client.query(`UPDATE pot_members SET status = 'rejected' WHERE id = $1`, [member.id])
     return null
