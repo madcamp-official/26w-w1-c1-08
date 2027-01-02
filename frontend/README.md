@@ -14,15 +14,13 @@ npm run dev
 
 터미널에 나오는 주소(보통 http://localhost:5173)를 엽니다. `.env.local`은 저장소에 올라가지 않습니다.
 
-캡처와 상품 정보까지 쓰려면 다른 터미널에서 `capture-server`도 켭니다. 켜는 방법은 `capture-server/README.md`에 있습니다.
-
 ## 환경 변수
 
 | 이름 | 처음 값 | 하는 일 |
 |---|---|---|
 | `VITE_USE_MOCK` | `false` | `false`면 진짜 백엔드를 쓰고, `true`면 체험 모드로 켭니다 |
 | `VITE_API_BASE_URL` | 비움 | 백엔드 주소. 비워 두면 화면과 같은 주소의 `/api`를 부릅니다 |
-| `VITE_CAPTURE_API` | `true` | 체험 모드에서만 씁니다. `true`면 캡처와 상품 정보는 `capture-server`가 처리하고, `false`면 예시만 나옵니다 |
+| `VITE_CAPTURE_API` | `true` | 체험 모드에서만 씁니다. `true`면 캡처와 상품 정보는 백엔드가 처리하고(진짜 계정 로그인 필요), `false`면 예시만 나옵니다 |
 | `VITE_ACCOUNT_API` | `false` | 체험 모드에서만 씁니다. `true`면 가입, 로그인, 내 정보는 진짜 백엔드를 쓰고 팟만 가짜 API를 씁니다 |
 
 값을 바꾼 뒤에는 `npm run dev`를 다시 실행합니다. `VITE_`로 시작하는 값은 누구나 볼 수 있으니 비밀 키를 넣지 않습니다.
@@ -32,18 +30,11 @@ npm run dev
 - **진짜 백엔드(`VITE_USE_MOCK=false`):** 개발 중에도 배포된 백엔드(https://dorm-pot-backend.vercel.app)를 부릅니다. 여기서 만든 팟과 회원은 **팀 DB에 저장**됩니다.
 - **체험 모드(`VITE_USE_MOCK=true`):** 백엔드 없이 `src/mock/server.js`가 API를 흉내 냅니다. 데이터는 브라우저에만 저장됩니다.
 
-개발 중에 `/api` 요청을 어디로 보낼지는 `vite.config.js`에 있습니다.
-
-| 요청 | 보내는 곳 |
-|---|---|
-| `/api/auth`, `/api/me`, `/api/users`, `/api/dorms`, `/api/banks`, `/api/pots` | 배포된 백엔드 |
-| 나머지(`/api/products`) | 내 컴퓨터의 `capture-server` (http://localhost:3000) |
-
-내 컴퓨터에서 켠 백엔드를 쓰려면 `BACKEND_API`에 주소를 넣고 켭니다. 백엔드도 3000번 포트를 쓰므로 `capture-server`와 함께 켜려면 백엔드의 포트를 바꿔야 합니다.
+개발 중에 `/api` 요청은 모두 배포된 백엔드로 갑니다(`vite.config.js`의 `proxy`). 내 컴퓨터에서 켠 백엔드를 쓰려면 `BACKEND_API`에 주소를 넣고 켭니다.
 
 ```powershell
-# Windows PowerShell. 백엔드를 3001번으로 켰을 때
-$env:BACKEND_API="http://localhost:3001"; npm run dev
+# Windows PowerShell
+$env:BACKEND_API="http://localhost:3000"; npm run dev
 ```
 
 ## Vercel에 올리기
@@ -54,9 +45,9 @@ npx vercel --prod
 ```
 
 - `vercel.json`의 `buildCommand`가 진짜 백엔드를 쓰도록 빌드하므로, Vercel에 환경 변수를 따로 넣지 않아도 됩니다.
-- `vercel.json`의 `rewrites`가 `/api/products/*`는 `capture-server`로, 나머지 API는 백엔드로 보냅니다.
-- **`/api/notifications`처럼 새로운 이름의 API가 생기면** `vercel.json`의 `rewrites`와 `vite.config.js`의 `proxy`에 그 주소를 더합니다. `/api/pots/` 아래에 생긴 API는 더하지 않아도 됩니다.
-- 여러 폴더를 함께 바꿨으면 Supabase SQL, `backend`, `capture-server`, `frontend` 순서로 올립니다.
+- `vercel.json`의 `rewrites`가 API 요청을 백엔드로 보냅니다.
+- **`/api/notifications`처럼 새로운 이름의 API가 생기면** `vercel.json`의 `rewrites`에 그 주소를 더합니다. `/api/pots/` 아래에 생긴 API는 더하지 않아도 됩니다.
+- 여러 폴더를 함께 바꿨으면 Supabase SQL, `backend`, `frontend` 순서로 올립니다.
 
 ## 폴더
 

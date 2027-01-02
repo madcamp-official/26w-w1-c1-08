@@ -42,7 +42,6 @@ async function request(method, path, body) {
   if (res.status === 204) return null
   const data = await res.json().catch(() => null)
   if (!res.ok) {
-    if (realCapture && !data) throw new ApiError(res.status, 'NETWORK', '캡처 서버가 꺼져 있어요. capture-server 폴더에서 npm start를 실행해 주세요.')
     throw new ApiError(res.status, data?.error?.code ?? 'UNKNOWN', data?.error?.message ?? '문제가 생겼어요. 잠시 뒤 다시 시도해 주세요.')
   }
   return data
@@ -77,7 +76,7 @@ async function me() {
 let dorms = null // 기숙사 목록은 거의 바뀌지 않아 한 번만 읽습니다.
 const loadDorms = () => (dorms ??= get('/api/dorms').catch((e) => { dorms = null; throw e }))
 
-// 다이소 상품의 이름, 가격, 사진을 캡처 서버에서 읽습니다. 번호를 찾지 못한 상품은 적은 이름과 가격 그대로 담습니다.
+// 다이소 상품의 이름, 가격, 사진을 백엔드에서 읽습니다. 번호를 찾지 못한 상품은 적은 이름과 가격 그대로 담습니다.
 async function lookup({ url, pdNo, name, price }) {
   if (!url && !pdNo) {
     const clean = name.trim().replace(/\s+/g, ' ')

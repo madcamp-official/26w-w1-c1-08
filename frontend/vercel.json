@@ -5,7 +5,7 @@
   "rewrites": [
     {
       "source": "/api/products/:path*",
-      "destination": "https://dorm-pot-capture.vercel.app/api/products/:path*"
+      "destination": "https://dorm-pot-backend.vercel.app/api/products/:path*"
     },
     {
       "source": "/api/auth/:path*",

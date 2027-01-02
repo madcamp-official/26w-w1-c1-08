@@ -26,11 +26,10 @@ const daisoCartFile = {
 export default defineConfig({
   plugins: [react(), daisoCartFile],
   server: {
-    // 개발 중에 회원과 팟은 배포된 백엔드(팀 DB)로 보내고, 캡처(/api/products)는 내 컴퓨터에서 켠 capture-server로 보냅니다.
+    // 개발 중에는 모든 API를 배포된 백엔드(팀 DB)로 보냅니다.
     // 백엔드를 내 컴퓨터에서 켰으면 BACKEND_API=http://localhost:포트 로 바꿔 켭니다.
     proxy: {
-      '^/api/(auth/|me$|users/|dorms$|banks$|pots)': { target: backend, changeOrigin: true, configure: dropSecure },
-      '/api': 'http://localhost:3000',
+      '/api': { target: backend, changeOrigin: true, configure: dropSecure },
     },
   },
 })
