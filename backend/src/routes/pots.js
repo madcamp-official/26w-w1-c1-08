@@ -3,10 +3,33 @@ import { pool } from '../db.js'
 import { requireAuth } from '../middleware/requireAuth.js'
 import { removePhotos, uploadPhotos } from '../photos.js'
 import { checkPot, readPot } from '../potInput.js'
-import { findPot } from '../pots.js'
+import { CATEGORY_FILTERS, findPot, findPots, SORTS, STATUS_FILTERS } from '../pots.js'
 import { fail } from '../utils.js'
 
 const router = Router()
+
+router.get('/', requireAuth, async (req, res) => {
+  const mine = req.query.mine === 'true'
+  const {
+    category = 'all',
+    scope = null,
+    status = mine ? 'all' : 'recruiting',
+    sort = 'latest',
+  } = req.query
+  const q = String(req.query.q ?? '').trim()
+  const page = Number(req.query.page ?? 1)
+
+  const valid = Object.hasOwn(CATEGORY_FILTERS, category)
+    && [null, 'dorm', 'zone'].includes(scope)
+    && Object.hasOwn(STATUS_FILTERS, status)
+    && Object.hasOwn(SORTS, sort)
+    && q.length <= 50
+    && Number.isInteger(page) && page >= 1 && page <= 1000
+  if (!valid) return fail(res, 422, 'VALIDATION_ERROR', '검색 조건을 확인해 주세요.')
+
+  const pots = await findPots(req.user, { mine, category, scope, status, q, sort, page })
+  res.json({ pots, page })
+})
 
 router.post('/', requireAuth, async (req, res) => {
   const pot = readPot(req.body ?? {})
