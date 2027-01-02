@@ -114,7 +114,22 @@ CREATE TABLE pot_members (
 );
 ALTER TABLE pot_members ENABLE ROW LEVEL SECURITY;
 
+ALTER TABLE pots ADD COLUMN photo_paths TEXT[] NOT NULL DEFAULT '{}';
 
+INSERT INTO storage.buckets (id, name, public, file_size_limit, allowed_mime_types)
+VALUES ('pot-photos', 'pot-photos', true, 200000, ARRAY['image/jpeg']);
+
+CREATE POLICY "pot photos: upload own" ON storage.objects
+  FOR INSERT TO authenticated
+  WITH CHECK (bucket_id = 'pot-photos' AND (storage.foldername(name))[1] = auth.uid()::text);
+
+CREATE POLICY "pot photos: read own" ON storage.objects
+  FOR SELECT TO authenticated
+  USING (bucket_id = 'pot-photos' AND (storage.foldername(name))[1] = auth.uid()::text);
+
+CREATE POLICY "pot photos: delete own" ON storage.objects
+  FOR DELETE TO authenticated
+  USING (bucket_id = 'pot-photos' AND (storage.foldername(name))[1] = auth.uid()::text);
 
 
 

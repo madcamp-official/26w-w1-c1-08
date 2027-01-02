@@ -1,9 +1,11 @@
 import { pool } from './db.js'
+import { photoUrl } from './photos.js'
 
 export async function findPot(id) {
   const { rows } = await pool.query(
     `SELECT p.id, p.category, p.title, p.description, p.scope, p.status, p.deadline,
             p.meet_place AS "meetPlace", p.max_members AS "maxMembers", p.created_at AS "createdAt",
+            p.photo_paths AS "photoPaths",
             u.id AS "ownerId", u.nickname AS "ownerNickname",
             d.id AS "dormId", d.name AS "dormName",
             z.id AS "zoneId", z.name AS "zoneName",
@@ -23,5 +25,7 @@ export async function findPot(id) {
      WHERE p.id = $1`,
     [id],
   )
-  return rows[0]
+  if (rows.length === 0) return undefined
+  const { photoPaths, ...pot } = rows[0]
+  return { ...pot, photos: photoPaths.map(photoUrl) }
 }

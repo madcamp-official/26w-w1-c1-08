@@ -1,3 +1,5 @@
+import { checkPhotos } from './photos.js'
+
 const CATEGORIES = ['single', 'daiso', 'delivery', 'laundry', 'etc']
 const HOUR = 60 * 60 * 1000
 
@@ -21,6 +23,7 @@ export function readPot(body) {
     bank: buy ? text(body.account?.bank) : null,
     accountNumber: buy ? text(body.account?.number) : null,
     accountHolder: buy ? text(body.account?.holder) : null,
+    photos: buy ? body.photos ?? [] : [],
     productUrl: text(body.singleItem?.productUrl),
     itemPrice: body.singleItem?.itemPrice,
     shippingFee: body.singleItem?.shippingFee ?? 0,
@@ -51,6 +54,10 @@ export function checkPot(pot) {
     if (!pot.accountNumber || pot.accountNumber.length > 40) return '계좌번호를 적어 주세요.'
     if (!pot.accountHolder || pot.accountHolder.length > 30) return '예금주를 적어 주세요.'
   }
+
+  const photoMessage = checkPhotos(pot.photos)
+  if (photoMessage) return photoMessage
+  
   if (pot.single) {
     if (!isUrl(pot.productUrl)) return '상품 링크를 적어 주세요.'
     if (!isInt(pot.itemPrice, 1, 100000000)) return '물품가를 적어 주세요.'
