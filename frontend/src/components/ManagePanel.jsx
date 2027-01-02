@@ -7,6 +7,7 @@ import { Period } from './Extend'
 import Gathered from './Gathered'
 import { CloseBuy, ExtendButton, freeIn, OrderOrSplit } from './HostPanel'
 import ItemPhoto from './ItemPhoto'
+import { Mates, Payers } from './Mates'
 import { HostReceipt } from './Receipt'
 import { ConfirmButton, CopyButton, Field, LoadError, Person } from './ui'
 
@@ -46,6 +47,7 @@ export default function ManagePanel({ pot, reload }) {
         {daiso && stage === 'ORDERING' && <OrderOrSplit pot={pot} action={action} />}
         {daiso && <Gathered pot={pot} reload={reload} />}
         <h2>총대 메뉴</h2>
+        {buy && <><Payers pot={pot} /><Mates pot={pot} /></>}
         {pot.buyType === 'SINGLE' && mine && <p>내가 가질 수량은 <b>{mine.quantity}개</b>{mine.quantity > 0 && <>, 내 몫은 <b>{won(mine.quantity * pot.unitPrice)}</b></>}이에요.</p>}
         {late && <p><b>모집이 마감됐어요.</b> {!others.length && '아직 참여한 사람이 없어요. '}{dateTime(pot.decideUntil)}까지 진행하거나 기간을 연장하지 않으면 팟이 취소{buy && others.length > 0 ? '되고, 받은 돈을 환불해야 해요.' : '돼요.'}</p>}
         {open && <Period pot={pot} />}
