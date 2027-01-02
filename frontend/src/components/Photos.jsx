@@ -1,15 +1,14 @@
-import { useState } from 'react'
+import { useEffect, useState } from 'react'
 import { MAX_PHOTOS } from '../config'
 import { toPhoto } from '../images'
 
 // 팟을 만들 때 상품 사진을 고르는 칸입니다. 고른 사진은 작게 줄여서 들고 있다가 팟과 함께 보냅니다.
 export function PhotoPicker({ photos, onChange, reading, setReading }) {
   const [error, setError] = useState('')
-  const add = async (e) => {
-    const files = [...e.target.files]
-    e.target.value = '' // 지운 사진을 다시 골라도 반응하게 합니다.
-    if (!files.length) return
+  const add = async (files) => {
+    if (!files.length || reading) return
     const room = MAX_PHOTOS - photos.length
+    if (!room) return setError(`사진은 ${MAX_PHOTOS}장까지 올릴 수 있어요. 바꾸려면 먼저 한 장을 지워 주세요.`)
     setError(files.length > room ? `사진은 ${MAX_PHOTOS}장까지 올릴 수 있어 앞의 ${room}장만 담았어요.` : '')
     setReading(true)
     const made = await Promise.all(files.slice(0, room).map((file) => toPhoto(file).catch(() => null)))
@@ -17,6 +16,17 @@ export function PhotoPicker({ photos, onChange, reading, setReading }) {
     onChange([...photos, ...made.filter(Boolean)])
     setReading(false)
   }
+  useEffect(() => { // 복사한 사진을 화면 어디에서든 Ctrl+V로 넣을 수 있습니다.
+    const paste = (e) => {
+      const files = [...e.clipboardData.files].filter((f) => f.type.startsWith('image/'))
+      const typing = e.target.closest?.('input, textarea') && e.clipboardData.getData('text/plain')
+      if (!files.length || typing) return // 글을 붙여 넣는 중이면 그대로 둡니다.
+      e.preventDefault()
+      add(files)
+    }
+    document.addEventListener('paste', paste)
+    return () => document.removeEventListener('paste', paste)
+  })
   return (
     <div className="stack tight" role="group" aria-label="상품 사진">
       <b>상품 사진 (선택)</b>
@@ -29,12 +39,15 @@ export function PhotoPicker({ photos, onChange, reading, setReading }) {
         ))}
         {photos.length < MAX_PHOTOS && (
           <label className="photo add">
-            <input type="file" accept="image/*" multiple disabled={reading} onChange={add} aria-label="상품 사진 추가" />
+            <input type="file" accept="image/*" multiple disabled={reading} onChange={(e) => {
+              add([...e.target.files])
+              e.target.value = '' // 지운 사진을 다시 골라도 반응하게 합니다.
+            }} aria-label="상품 사진 추가" />
             {reading ? '줄이는 중' : '+ 사진 추가'}
           </label>
         )}
       </div>
-      {error ? <small className="error" role="alert">{error}</small> : <small>{MAX_PHOTOS}장까지 올릴 수 있고, 첫 사진이 목록에 보여요.</small>}
+      {error ? <small className="error" role="alert">{error}</small> : <small>{MAX_PHOTOS}장까지 올릴 수 있고, 첫 사진이 목록에 보여요.<span className="only-pc"> 복사한 사진은 Ctrl+V로 넣어도 돼요.</span></small>}
     </div>
   )
 }

@@ -7,7 +7,9 @@ import { checkStock } from '../stock'
 import { useToast } from '../toast'
 import CartCheck from './CartCheck'
 import Extend, { extendBlock, Period } from './Extend'
+import Gathered from './Gathered'
 import ItemPhoto from './ItemPhoto'
+import { HostReceipt } from './Receipt'
 import SoldOut from './SoldOut'
 import Shortfall from './Shortfall'
 import { Bar, ConfirmButton, CopyButton, LoadError, Person } from './ui'
@@ -19,7 +21,6 @@ export default function HostPanel({ pot, reload }) {
   const action = useAction(reload)
   const { busy, run } = action
   const buy = pot.kind === 'BUY'
-  const next = (label, message) => <button type="button" className="go wide" disabled={busy} onClick={() => run(() => api.next(pot.id), message)}>{label}</button>
 
   const late = pot.stage === 'DECIDING' // 모집이 끝나 총대의 응답을 기다리는 중
   const open = late || pot.stage === 'RECRUITING'
@@ -31,7 +32,7 @@ export default function HostPanel({ pot, reload }) {
       <section className="box" data-in="work pay">
         <div className="part" data-in="work">
           {pot.stage === 'ORDERING' && <OrderOrSplit pot={pot} action={action} />}
-          {open && pot.buyType === 'DAISO' && <Gathered members={pot.members} />}
+          {pot.buyType === 'DAISO' && <Gathered pot={pot} reload={reload} />}
         </div>
         {buy && pot.stage !== 'DONE' && <div className="part" data-in="pay"><Payments pot={pot} action={action} /></div>}
         <div className="part" data-in="work">
@@ -42,8 +43,8 @@ export default function HostPanel({ pot, reload }) {
             ? <CloseBuy pot={pot} action={action} />
             : <button type="button" className="go wide" disabled={busy} onClick={() => run(() => api.close(pot.id), '팟을 시작했어요.')}>{late ? '팟 시작하기' : '모집 마감하고 시작하기'}</button>)}
           {late && !buy && <ExtendButton pot={pot} action={action} />}
-          {pot.stage === 'SHIPPING' && next('도착해서 모두 나눠 줬어요', '팟을 마쳤어요.')}
-          {pot.stage === 'ONGOING' && next('팟 마치기', '팟을 마쳤어요.')}
+          {buy && ['SHIPPING', 'DONE'].includes(pot.stage) && <HostReceipt pot={pot} action={action} />}
+          {pot.stage === 'ONGOING' && <button type="button" className="go wide" disabled={busy} onClick={() => run(() => api.next(pot.id), '팟을 마쳤어요.')}>팟 마치기</button>}
           {pot.stage === 'DONE' && <p><b>팟이 끝났어요.</b> 수고했어요.</p>}
           {(open || pot.stage === 'ORDERING') && (
             <ConfirmButton disabled={busy} confirm="한 번 더 누르면 취소돼요" onConfirm={() => run(() => api.cancel(pot.id), '팟을 취소했어요.')}>팟 취소하기</ConfirmButton>
@@ -52,40 +53,6 @@ export default function HostPanel({ pot, reload }) {
       </section>
       {buy && <Refunds pot={pot} hideEmpty />}
     </>
-  )
-}
-
-// 마감 전에도 지금까지 담긴 상품을 상품별로 모아 보여 줍니다. 아직 입금이 확인되지 않은 수량은 따로 적습니다.
-function Gathered({ members }) {
-  const rows = new Map()
-  for (const m of members) {
-    for (const item of m.items) {
-      const row = rows.get(item.pdNo) ?? { ...item, confirmed: 0, waiting: 0 }
-      row[m.paymentStatus === 'CONFIRMED' ? 'confirmed' : 'waiting'] += item.quantity
-      rows.set(item.pdNo, row)
-    }
-  }
-  const list = [...rows.values()]
-  const total = (key) => list.reduce((sum, r) => sum + r.unitPrice * r[key], 0)
-  return (
-    <section className="stack tight" aria-label="모인 상품">
-      <h2>모인 상품 {list.length > 0 && `${list.length}가지`}</h2>
-      {!list.length && <p className="sub">아직 담긴 상품이 없어요.</p>}
-      <div>
-        {list.map((r) => (
-          <div className="li" key={r.pdNo}>
-            <span className="item"><ItemPhoto src={r.imageUrl} /><span>{r.name}<br /><small>{won(r.unitPrice)}{r.waiting > 0 && ` · 확정 ${r.confirmed}개, 대기 ${r.waiting}개`}</small></span></span>
-            <b>{r.confirmed + r.waiting}개</b>
-          </div>
-        ))}
-      </div>
-      {list.length > 0 && (
-        <p className="say">
-          입금 확인된 금액 <b>{won(total('confirmed'))}</b>{total('waiting') > 0 && <>, 대기 중인 금액 <b>{won(total('waiting'))}</b></>}
-          <br /><small>아직 바뀔 수 있어요. 주문은 아래에서 모집을 마친 뒤에 해 주세요.</small>
-        </p>
-      )}
-    </section>
   )
 }
 

@@ -38,10 +38,10 @@ export function CopyButton({ text, children }) {
 }
 
 // 되돌릴 수 없는 일은 두 번 눌러야 실행됩니다.
-export function ConfirmButton({ children, confirm, onConfirm, disabled }) {
+export function ConfirmButton({ children, confirm, onConfirm, disabled, className }) {
   const [armed, setArmed] = useState(false)
   return (
-    <button type="button" disabled={disabled} onBlur={() => setArmed(false)} onClick={() => (armed ? onConfirm() : setArmed(true))}>
+    <button type="button" className={className} disabled={disabled} onBlur={() => setArmed(false)} onClick={() => (armed ? onConfirm() : setArmed(true))}>
       {armed ? confirm : children}
     </button>
   )

@@ -29,14 +29,16 @@ export default function People({ pot }) {
         ))}
       </div>
       <div className="drawer" data-open={open} inert={!open} onTransitionEnd={show}>
-        <div>{shown && <PersonCard key={`${shown.id}-${user?.id}-${pot.me?.paymentStatus}`} pot={pot} person={shown} mine={shown.id === user?.id} />}</div>
+        <div>{shown && <PersonCard key={`${shown.id}-${user?.id}`} pot={pot} person={shown} user={user} />}</div>
       </div>
     </div>
   )
 }
 
-function PersonCard({ pot, person, mine }) {
-  const { data, error } = useLoad(() => api.person(pot.id, person.id), [pot.id, person.id])
+// 팟에 참여하지 않았어도 볼 수 있지만, 로그인은 해야 합니다.
+function PersonCard({ pot, person, user }) {
+  const mine = person.id === user?.id
+  const { data, error } = useLoad(() => (user ? api.person(pot.id, person.id) : Promise.resolve(null)), [pot.id, person.id])
   return (
     <section className="person" aria-label={`${person.nickname} 님의 정보`}>
       <Building floor={data?.floor} />
@@ -49,6 +51,7 @@ function PersonCard({ pot, person, mine }) {
             {mine && <Link to="/me">내 정보 고치기</Link>}
           </>
         )}
+        {user === null && <p className="sub"><Link to={`/login?next=${encodeURIComponent(`/pots/${pot.id}`)}`}>로그인</Link>하면 권역, 기숙사, 층을 볼 수 있어요.</p>}
         {error && <p className="sub">{error.message}</p>}
       </div>
     </section>

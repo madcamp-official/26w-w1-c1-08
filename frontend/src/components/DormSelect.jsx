@@ -24,6 +24,6 @@ export default function DormSelect({ value, onChange, hint, disabled }) {
 export function FloorField({ value, onChange }) {
   return (
     <Field label="층" type="number" inputMode="numeric" required min="1" max={MAX_FLOOR} placeholder="예: 3" value={value} onChange={(e) => onChange(e.target.value)}
-      hint="같은 팟의 총대와 팟원에게 닉네임, 기숙사, 층이 보여요." />
+      hint="팟을 열거나 참여하면 로그인한 사람 누구나 내 닉네임, 기숙사, 층을 볼 수 있어요." />
   )
 }
