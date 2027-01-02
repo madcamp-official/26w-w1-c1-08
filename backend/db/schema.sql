@@ -101,6 +101,7 @@ CREATE TABLE pots (
   account_holder VARCHAR(30),
   courier        VARCHAR(30),
   tracking_no    VARCHAR(40),
+  receive_until  TIMESTAMPTZ,  -- 팟원이 이때까지 받았는지 답해야 함
   created_at     TIMESTAMPTZ NOT NULL DEFAULT now(),
 
   CHECK (category <> 'laundry' OR scope = 'dorm'),
@@ -142,10 +143,17 @@ CREATE TABLE pot_members (
   refund_bank_name VARCHAR(30),
   refund_number    VARCHAR(40),
   refund_holder    VARCHAR(30),
+  receipt          VARCHAR(10) -- 물건을 받았는지. 대답 전에는 NULL
+                   CONSTRAINT pot_members_receipt_check CHECK (receipt IN ('received', 'auto', 'problem')),
+  receipt_problem  VARCHAR(20)
+                   CONSTRAINT pot_members_receipt_problem_check
+                   CHECK (receipt_problem IN ('not_received', 'missing', 'damaged')),
   created_at     TIMESTAMPTZ NOT NULL DEFAULT now(),
 
   UNIQUE (pot_id, user_id),
   CHECK (status <> 'paid' OR depositor_name IS NOT NULL),
+  CONSTRAINT pot_members_problem_has_reason
+    CHECK ((receipt IS NOT DISTINCT FROM 'problem') = (receipt_problem IS NOT NULL)),
   CONSTRAINT pot_members_refund_number_digits CHECK (refund_number ~ '^[0-9]{10,16}$'),
   CONSTRAINT pot_members_refund_holder_korean CHECK (refund_holder ~ '^[가-힣]{2,20}$'),
   CONSTRAINT pot_members_refund_all_or_none CHECK (

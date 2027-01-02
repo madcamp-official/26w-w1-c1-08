@@ -32,3 +32,4 @@ export const decideUntil = (pot, from) => new Date(from.getTime() + (isBuy(pot) 
 export const isDue = (pot) =>
   (pot.status === 'recruiting' && pot.deadline <= new Date())
   || (pot.status === 'waiting' && pot.decideUntil <= new Date())
+  || (pot.status === 'shipping' && pot.receiveUntil !== null && pot.receiveUntil <= new Date())

@@ -23,9 +23,13 @@ export async function withPotLock(potId, work) {
 // 시간이 지난 팟을 모두 찾아서 상태를 바꾸기
 export async function settleDuePots() {
   const { rows } = await pool.query(
-    `SELECT id FROM pots
+    `SELECT id FROM pots p
      WHERE (status = 'recruiting' AND deadline <= now())
-        OR (status = 'waiting' AND decide_until <= now())`,
+        OR (status = 'waiting' AND decide_until <= now())
+        OR (status = 'shipping' AND receive_until <= now() AND EXISTS (
+              SELECT 1 FROM pot_members m
+              WHERE m.pot_id = p.id AND m.user_id <> p.owner_id
+                AND m.status = 'confirmed' AND m.receipt IS NULL))`,
   )
   for (const { id } of rows) await withPotLock(id, () => null)
 }

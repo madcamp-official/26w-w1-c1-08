@@ -9,6 +9,7 @@ import usersRouter from './routes/users.js'
 import potMembersRouter from './routes/potMembers.js'
 import potHostRouter from './routes/potHost.js'
 import potRefundsRouter from './routes/potRefunds.js'
+import potShippingRouter from './routes/potShipping.js'
 
 
 const app = express()        // 서버 앱 만들기
@@ -54,6 +55,7 @@ app.use('/api/pots', potsRouter)
 app.use('/api/pots', potMembersRouter)
 app.use('/api/pots', potHostRouter)
 app.use('/api/pots', potRefundsRouter)
+app.use('/api/pots', potShippingRouter)
 
 
 //  공통 에러처리

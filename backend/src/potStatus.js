@@ -19,6 +19,26 @@ export async function cancelPot(client, pot, reason) {
   )
 }
 
+// 팟원이 모두 받았으면 팟을 끝내기
+async function settleReceipts(client, pot) {
+  // 1) 답할 시간이 지났으면 대답하지 않은 사람은 받은 것으로 처리하기
+  if (pot.receiveUntil && pot.receiveUntil <= new Date()) {
+    await client.query(
+      `UPDATE pot_members SET receipt = 'auto'
+       WHERE pot_id = $1 AND user_id <> $2 AND status = 'confirmed' AND receipt IS NULL`,
+      [pot.id, pot.ownerId],
+    )
+  }
+
+  // 2) 총대를 뺀 모두가 받았는지 보기. 받을 사람이 없으면 총대가 나눔 완료를 눌렀을 때 끝내기
+  const members = await findMembers(pot.id, client)
+  const receivers = members.filter((m) => m.userId !== pot.ownerId && m.status === 'confirmed')
+  const allReceived = receivers.every((m) => ['received', 'auto'].includes(m.receipt))
+  if (allReceived && (receivers.length > 0 || pot.receiveUntil)) {
+    await client.query(`UPDATE pots SET status = 'done' WHERE id = $1`, [pot.id])
+  }
+}
+
 // 시간이 지났거나 자리가 다 찼으면 팟 상태를 바꾸기
 export async function settlePot(client, potId) {
   let pot = await findPot(potId, client)
@@ -45,6 +65,11 @@ export async function settlePot(client, potId) {
 
   if (pot.status === 'waiting' && pot.decideUntil <= new Date()) {
     await cancelPot(client, pot, 'no_answer')
+    pot = await findPot(potId, client)
+  }
+
+  if (pot.status === 'shipping') {
+    await settleReceipts(client, pot)
     pot = await findPot(potId, client)
   }
   return pot

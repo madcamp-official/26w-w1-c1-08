@@ -3,6 +3,7 @@ import { pool } from './db.js'
 const COLUMNS = `
   m.id, m.user_id AS "userId", u.nickname, m.quantity, m.status,
   m.held_until AS "heldUntil", m.depositor_name AS "depositorName",
+  m.receipt, m.receipt_problem AS "receiptProblem",
   m.created_at AS "createdAt"`
 
 // 맡아 둔 5분이 지난 자리는 없는 것으로 보기
