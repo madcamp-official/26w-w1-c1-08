@@ -17,6 +17,8 @@ export const LIMIT_HOURS = { BUY: 168, FOOD: 24, WASH: 24, ETC: 24 } // 팟을 �
 export const TOTAL_HOURS = { BUY: 192, FOOD: 24, WASH: 24, ETC: 24 } // 연장까지 더한 최대 모집 시간. 공동구매는 8일, 나머지는 하루
 export const DEFAULT_HOURS = { BUY: 72, FOOD: 12, WASH: 12, ETC: 12 } // 팟을 만들 때 미리 채워 두는 모집 시간
 export const WAIT_HOURS = { BUY: 24, FOOD: 1, WASH: 1, ETC: 1 } // 모집이 끝난 뒤(마감) 총대의 응답을 기다리는 시간
+export const RECEIVE_HOURS = 48 // 총대가 나눠 줬다고 한 뒤 받았는지 답을 기다리는 시간. 지나면 받은 것으로 처리합니다.
+export const RECEIPT_PROBLEMS = { NOT_RECEIVED: '아직 못 받았어요.', MISSING: '빠진 상품이 있어요.', DAMAGED: '상품이 잘못됐거나 망가졌어요.' } // 받은 사람이 고르는 문제
 export const REOPEN_HOURS = 24 // 품절 상품을 빼고 다시 모집할 때 적어도 이만큼은 더 모집합니다.
 export const CATEGORIES = ['생활용품', '식품·음료', '세제·위생', '전자·문구', '기타']
 

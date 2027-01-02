@@ -16,12 +16,14 @@ function tabsOf(pot, blocked) {
   const buy = pot.kind === 'BUY'
   const over = ['REFUNDING', 'CANCELED'].includes(stage)
   const reported = pot.members.filter((m) => m.paymentStatus === 'REPORTED' || m.shippingStatus === 'REPORTED').length
+  const problems = pot.members.filter((m) => m.receipt === 'PROBLEM').length // 총대에게만 보이는 값입니다.
+  const mustAnswer = me && !me.left && !isHost && stage === 'SHIPPING' && pot.receiveUntil && !me.receipt
   const mustPay = me && !me.left && !over && (me.paymentStatus === 'UNPAID' || me.shippingStatus === 'UNPAID' || me.splitConsent === 'PENDING')
   return [
     { key: 'info', name: '정보' },
-    isHost && !over && { key: 'work', name: '진행', badge: stage === 'DECIDING' && '!' },
+    isHost && !over && { key: 'work', name: '진행', badge: stage === 'DECIDING' ? '!' : stage === 'SHIPPING' && problems },
     isHost && buy && stage !== 'DONE' && { key: 'pay', name: over ? '환불' : '입금', badge: !over && reported },
-    (me || (stage === 'RECRUITING' && !blocked)) && { key: 'mine', name: isHost && buy ? '내 몫' : me ? '내 참여' : '참여하기', badge: mustPay && '!' },
+    !(isHost && pot.buyType === 'DAISO') && (me || (stage === 'RECRUITING' && !blocked)) && { key: 'mine', name: isHost && buy ? '내 몫' : me ? '내 참여' : '참여하기', badge: (mustPay || mustAnswer) && '!' },
     { key: 'talk', name: '대화' },
   ].filter(Boolean)
 }

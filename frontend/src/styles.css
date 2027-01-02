@@ -147,7 +147,8 @@ legend{font-weight:700;padding-inline:4px}
 fieldset .row{align-items:end}
 .thumb{flex:none}
 .thumb.none{display:grid;place-items:center;background:var(--soft);border:1px solid var(--line);color:var(--sub)}
-@media(max-width:480px){.cart .li{grid-template-columns:minmax(0,1fr)}.cart .li>.item+.item{justify-content:space-between}}
+.cart{container-type:inline-size}
+@container(max-width:420px){.cart .li{grid-template-columns:minmax(0,1fr)}.cart .li>.item+.item{justify-content:space-between}}
 
 /* 알림과 목록 설정 */
 @media(max-width:560px){.tools{width:100%;flex-wrap:wrap}.tools select{padding-inline:8px 4px}.nav{gap:2px}.nav .btn{padding-inline:10px}}
@@ -217,6 +218,13 @@ header :focus-visible,.hero-band :focus-visible{outline-color:var(--on-band)}
 .li summary::before{content:"▸"}
 .li details[open] summary::before{content:"▾"}
 .li summary::-webkit-details-marker{display:none}
+.fold summary{cursor:pointer;min-height:44px;display:flex;align-items:center;gap:8px;list-style:none}
+.fold summary h2{flex:1;margin:0}
+.fold summary::before{content:"▸";color:var(--sub)}
+.fold[open] summary::before{content:"▾"}
+.fold summary::-webkit-details-marker{display:none}
+.fold .ways{margin:8px 0}
+.my-line{grid-column:1/-1;display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:8px}
 .more-info summary{cursor:pointer;min-height:44px;display:flex;align-items:center;color:var(--sub);font-size:14px}
 .more-info summary::before{content:"▸";margin-right:6px}
 .more-info[open] summary::before{content:"▾"}
@@ -232,6 +240,7 @@ header :focus-visible,.hero-band :focus-visible{outline-color:var(--on-band)}
 .cols[data-tab=info] [data-in]:not([data-in~=info]),.cols[data-tab=work] [data-in]:not([data-in~=work]),.cols[data-tab=pay] [data-in]:not([data-in~=pay]),.cols[data-tab=mine] [data-in]:not([data-in~=mine]),.cols[data-tab=talk] [data-in]:not([data-in~=talk]){display:none}
 .cols:is([data-tab=info],[data-tab=talk]) .side{display:none}
 .only-phone{display:inline-flex}
+.only-pc{display:none}
 .pot-mini{display:flex;align-items:center;justify-content:space-between;gap:10px}
 .pot-mini b{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .pot-mini .tag{flex:none}

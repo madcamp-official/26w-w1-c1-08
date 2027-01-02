@@ -9,6 +9,7 @@ export const scopeName = (pot) => (pot.dorm ? pot.dorm.name : pot.zone.name)
 export function StageTag({ pot }) {
   if (pot.stage === 'CANCELED') return <span className="tag bad">취소됨</span>
   if (['DECIDING', 'REFUNDING'].includes(pot.stage)) return <span className="tag">마감</span>
+  if (pot.stage === 'SHIPPING' && pot.receiveUntil) return <span className="tag ok">수령 확인</span>
   if (pot.stage !== 'RECRUITING') return <span className="tag ok">{stagesOf(pot.kind).find(([key]) => key === pot.stage)[1]}</span>
   return <span className="tag">{pot.isFull && !pot.reopened ? (pot.seats.waiting ? '마감 대기' : '마감') : timeLeft(pot.deadlineAt)}</span>
 }
