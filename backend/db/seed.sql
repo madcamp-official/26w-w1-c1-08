@@ -102,3 +102,11 @@ FROM (VALUES
 JOIN zones z ON z.name = d.zone_name
 JOIN schools s ON s.id = z.school_id
 WHERE s.name = '성균관대학교';
+
+-- 은행
+INSERT INTO banks (name) VALUES
+  ('KB국민은행'), ('신한은행'), ('우리은행'), ('하나은행'), ('NH농협은행'),
+  ('IBK기업은행'), ('카카오뱅크'), ('토스뱅크'), ('케이뱅크'), ('우체국'),
+  ('새마을금고'), ('신협'), ('SC제일은행'), ('한국씨티은행'), ('iM뱅크'),
+  ('부산은행'), ('경남은행'), ('광주은행'), ('전북은행'), ('제주은행'),
+  ('수협은행'), ('KDB산업은행');

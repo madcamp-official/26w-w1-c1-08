@@ -1,3 +1,4 @@
+import { readAccount } from './accounts.js'
 import { checkPhotos } from './photos.js'
 
 const CATEGORIES = ['single', 'daiso', 'delivery', 'laundry', 'etc']
@@ -20,9 +21,7 @@ export function readPot(body) {
     meetPlace: text(body.meetPlace) || null,
     deadline: new Date(body.deadline ?? ''),
     maxMembers: single ? null : body.maxMembers ?? null,
-    bank: buy ? text(body.account?.bank) : null,
-    accountNumber: buy ? text(body.account?.number) : null,
-    accountHolder: buy ? text(body.account?.holder) : null,
+    account: buy ? readAccount(body.account) : null,
     photos: buy ? body.photos ?? [] : [],
     productUrl: text(body.singleItem?.productUrl),
     itemPrice: body.singleItem?.itemPrice,
@@ -56,12 +55,6 @@ export function checkPot(pot) {
 
   const needMax = !pot.buy || pot.maxMembers !== null
   if (!pot.single && needMax && !isInt(pot.maxMembers, 2, 100)) return '최대 인원은 2~100명으로 적어 주세요.'
-
-  if (pot.buy) {
-    if (!pot.bank || pot.bank.length > 30) return '은행을 적어 주세요.'
-    if (!pot.accountNumber || pot.accountNumber.length > 40) return '계좌번호를 적어 주세요.'
-    if (!pot.accountHolder || pot.accountHolder.length > 30) return '예금주를 적어 주세요.'
-  }
 
   const photoMessage = checkPhotos(pot.photos)
   if (photoMessage) return photoMessage

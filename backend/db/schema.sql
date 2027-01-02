@@ -70,6 +70,12 @@ GRANT EXECUTE ON FUNCTION public.check_signup_domain TO supabase_auth_admin;
 REVOKE EXECUTE ON FUNCTION public.check_signup_domain FROM public, anon, authenticated;
 
 
+CREATE TABLE banks (
+  id   SERIAL PRIMARY KEY,
+  name VARCHAR(30) UNIQUE NOT NULL
+);
+ALTER TABLE banks ENABLE ROW LEVEL SECURITY;
+
 CREATE TABLE pots (
   id             SERIAL PRIMARY KEY,
   owner_id       UUID NOT NULL REFERENCES users(id),
@@ -86,7 +92,8 @@ CREATE TABLE pots (
   status         VARCHAR(12) NOT NULL DEFAULT 'recruiting'
                  CHECK (status IN ('recruiting', 'waiting', 'ordering', 'shipping', 'ongoing', 'done', 'canceled')),
   waiting_since  TIMESTAMPTZ,
-  account_bank   VARCHAR(30),
+  bank_id        INT REFERENCES banks(id), -- 목록에서 고른 은행
+  bank_name      VARCHAR(30),              -- '기타'를 골라 직접 적은 은행
   account_number VARCHAR(40),
   account_holder VARCHAR(30),
   courier        VARCHAR(30),
@@ -95,6 +102,12 @@ CREATE TABLE pots (
 
   CHECK (category <> 'laundry' OR scope = 'dorm'),
   CHECK (category IN ('single', 'daiso') OR max_members IS NOT NULL),
+  CONSTRAINT pots_account_number_digits CHECK (account_number ~ '^[0-9]{10,16}$'),
+  CONSTRAINT pots_account_holder_korean CHECK (account_holder ~ '^[가-힣]{2,20}$'),
+  CONSTRAINT pots_account_all_or_none CHECK (
+    num_nonnulls(bank_id, bank_name) <= 1
+    AND num_nonnulls(bank_id, bank_name, account_number, account_holder) IN (0, 3)
+  ),
   CONSTRAINT pots_dorm_zone_fkey FOREIGN KEY (dorm_id, zone_id) REFERENCES dorms (id, zone_id),
   CONSTRAINT pots_dorm_scope_needs_dorm CHECK (scope <> 'dorm' OR dorm_id IS NOT NULL)
 );

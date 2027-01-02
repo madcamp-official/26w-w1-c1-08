@@ -1,6 +1,7 @@
 import cookieParser from 'cookie-parser'
 import authRouter from './routes/auth.js'
 import express from 'express'
+import { findBanks } from './accounts.js'
 import { pool } from './db.js'
 import meRouter from './routes/me.js'
 import potsRouter from './routes/pots.js'
@@ -29,6 +30,11 @@ app.get('/api/dorms', async (req, res) => {
   res.json({ dorms: rows })
 })
 
+
+//      /api/banks
+app.get('/api/banks', async (req, res) => {
+  res.json({ banks: await findBanks() })
+})
 
 //    /api/auth
 app.use('/api/auth', authRouter)

@@ -1,4 +1,5 @@
 import { Router } from 'express'
+import { checkAccount, maskName } from '../accounts.js'
 import { pool } from '../db.js'
 import { findMembers } from '../members.js'
 import { loadPot } from '../middleware/loadPot.js'
@@ -35,7 +36,7 @@ router.get('/', requireAuth, async (req, res) => {
 
 router.post('/', requireAuth, async (req, res) => {
   const pot = readPot(req.body ?? {})
-  const message = checkPot(pot)
+  const message = checkPot(pot) ?? (pot.buy ? await checkAccount(pot.account) : null)
   if (message) return fail(res, 422, 'VALIDATION_ERROR', message)
   if (pot.scope === 'dorm' && req.user.dormId === null) {
     return fail(res, 422, 'VALIDATION_ERROR', '자취생은 같은 권역 팟만 만들 수 있어요.')
@@ -52,12 +53,12 @@ router.post('/', requireAuth, async (req, res) => {
     // 1) 팟
     const { rows } = await client.query(
       `INSERT INTO pots (owner_id, category, title, description, dorm_id, scope, meet_place,
-                         deadline, max_members, account_bank, account_number, account_holder,
+                         deadline, max_members, bank_id, bank_name, account_number, account_holder,
                          photo_paths, zone_id)
-       VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14)
+       VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15)
        RETURNING id`,
       [req.user.id, pot.category, pot.title, pot.description, req.user.dormId, pot.scope, pot.meetPlace,
-        pot.deadline, pot.maxMembers, pot.bank, pot.accountNumber, pot.accountHolder,
+        pot.deadline, pot.maxMembers, pot.account?.bankId, pot.account?.bankName, pot.account?.number, pot.account?.holder,
         photoPaths, req.user.zoneId],
     )
     potId = rows[0].id
@@ -99,6 +100,11 @@ router.get('/:id', requireAuth, loadPot, async (req, res) => {
   const secrets = isInside
     ? await findPotSecrets(pot.id)
     : { account: null, courier: null, trackingNo: null }
+
+  // 예금주 이름은 총대 본인에게만 다 보여 주기
+  if (secrets.account && !isOwner) {
+    secrets.account.holder = maskName(secrets.account.holder)
+  }
 
   // 총대는 신청한 사람까지 모두, 나머지는 확정된 사람만
   const members = await findMembers(pot.id)

@@ -90,12 +90,14 @@ export async function findPots(user, { mine, category, scope, status, q, sort, p
 // 계좌와 송장. 총대와 참여자에게만 보여 줄 정보
 export async function findPotSecrets(id) {
   const { rows } = await pool.query(
-    `SELECT account_bank AS "bank", account_number AS "number", account_holder AS "holder",
-            courier, tracking_no AS "trackingNo"
-     FROM pots
-     WHERE id = $1`,
+    `SELECT p.bank_id AS "bankId", COALESCE(b.name, p.bank_name) AS "bankName",
+            p.account_number AS "number", p.account_holder AS "holder",
+            p.courier, p.tracking_no AS "trackingNo"
+     FROM pots p
+     LEFT JOIN banks b ON b.id = p.bank_id
+     WHERE p.id = $1`,
     [id],
   )
   const { courier, trackingNo, ...account } = rows[0]
-  return { account: account.bank ? account : null, courier, trackingNo }
+  return { account: account.number ? account : null, courier, trackingNo }
 }
