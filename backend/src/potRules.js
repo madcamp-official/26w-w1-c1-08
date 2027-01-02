@@ -12,9 +12,9 @@ export function hasRoom(pot, quantity) {
   return pot.maxMembers === null || pot.memberCount + pot.waitingCount < pot.maxMembers
 }
 
-// 환불할 금액. 다이소는 상품 담기를 만들 때 계산하기
+// 환불할 금액. 단일 품목은 한 개 값 × 수량, 다이소는 담은 상품값
 export const refundAmount = (pot, member) =>
-  (pot.category === 'single' ? pot.unitPrice * member.quantity : 0)
+  (pot.category === 'single' ? pot.unitPrice * member.quantity : member.itemAmount)
 
 // 모두 확정돼서 자리가 다 찼는지
 export const isFull = (pot) => pot.waitingCount === 0 && !hasRoom(pot, 1)

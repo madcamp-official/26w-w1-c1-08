@@ -4,6 +4,12 @@ const COLUMNS = `
   m.id, m.user_id AS "userId", u.nickname, m.quantity, m.status,
   m.held_until AS "heldUntil", m.depositor_name AS "depositorName",
   m.receipt, m.receipt_problem AS "receiptProblem",
+  (SELECT COALESCE(json_agg(json_build_object(
+     'id', i.id, 'pdNo', i.pd_no, 'name', i.name, 'price', i.price,
+     'imageUrl', i.image_url, 'quantity', i.quantity) ORDER BY i.id), '[]')
+   FROM daiso_items i WHERE i.member_id = m.id) AS "items",
+  (SELECT COALESCE(SUM(i.price * i.quantity), 0)::int
+   FROM daiso_items i WHERE i.member_id = m.id) AS "itemAmount",
   m.created_at AS "createdAt"`
 
 // 맡아 둔 5분이 지난 자리는 없는 것으로 보기
