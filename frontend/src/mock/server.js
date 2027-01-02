@@ -1,6 +1,6 @@
 // 백엔드가 준비되기 전까지 쓰는 가짜 API입니다. 데이터는 이 브라우저의 localStorage에만 저장됩니다.
 // 규칙은 명세서와 같으므로, 진짜 백엔드를 만들 때 참고용으로 써도 됩니다.
-import { COURIERS, TRACK_HOURS, FREE_SHIPPING, SHIPPING_FEE, SPLIT_HOURS, WAIT_HOURS, REOPEN_HOURS, LIMIT_HOURS, TOTAL_HOURS, DEFAULT_HOURS, PROFILE_LOCK_DAYS, MAX_FLOOR, PAGE_SIZE, KINDS, STATUSES, EMAIL_DOMAIN, VERIFY_EMAIL, HOLD_MINUTES, MAX_PHOTOS } from '../config'
+import { COURIERS, TRACK_HOURS, FREE_SHIPPING, SHIPPING_FEE, SPLIT_HOURS, WAIT_HOURS, RECEIVE_HOURS, RECEIPT_PROBLEMS, REOPEN_HOURS, LIMIT_HOURS, TOTAL_HOURS, DEFAULT_HOURS, PROFILE_LOCK_DAYS, MAX_FLOOR, PAGE_SIZE, KINDS, STATUSES, EMAIL_DOMAIN, VERIFY_EMAIL, HOLD_MINUTES, MAX_PHOTOS } from '../config'
 import { toZones } from '../dorms'
 import { dateOnly, dateTime, duration, pricePerPiece, safeUrl, won } from '../format'
 import { seed, CATALOG } from './seed'
@@ -158,6 +158,8 @@ function showMember(m, pot, viewer) {
       refundAccount: m.refundAccount,
       refundedAt: m.refundedAt,
       holdUntil: m.holdUntil,
+      receipt: m.receipt ?? null, // 수령 확인: null(대답 전), RECEIVED, AUTO(시간이 지나 자동), PROBLEM
+      receiptProblem: m.receiptProblem ?? null,
     })
   }
   return out
@@ -214,7 +216,20 @@ function expirePots() {
       for (const m of membersOf(pot).filter((m) => m.splitConsent === 'PENDING')) dropOut(pot, m, '시간 안에 대답하지 않아 팟에서 빠졌어요. 상품값은 총대가 환불해 드려요.')
       settleSplit(pot)
     }
+    // 답하지 않은 사람은 받은 것으로 처리합니다. 문제가 있다고 한 사람이 있으면 해결될 때까지 끝나지 않습니다.
+    if (pot.stage === 'SHIPPING' && pot.receiveUntil && new Date(pot.receiveUntil) < Date.now()) {
+      for (const m of receivers(pot).filter((m) => !m.receipt)) m.receipt = 'AUTO'
+      finishIfReceived(pot)
+    }
   }
+}
+// 물건을 받아야 하는 사람(총대를 뺀 참여자)
+const receivers = (pot) => membersOf(pot).filter((m) => m.userId !== pot.hostId)
+// 모두 받았으면 팟을 마칩니다.
+function finishIfReceived(pot) {
+  if (!receivers(pot).every((m) => ['RECEIVED', 'AUTO'].includes(m.receipt))) return
+  pot.stage = 'DONE'
+  notify(pot, [pot.hostId, ...receivers(pot).map((m) => m.userId)], 'DONE', '모두 물건을 받아 팟이 끝났어요.')
 }
 // 모집이 끝나면 마감이 시작되고, 정해진 시간 동안 총대의 응답을 기다립니다.
 function startWaiting(pot, from) {
@@ -475,18 +490,14 @@ const routes = [
     const viewer = session()
     return [200, { ...showPot(pot, viewer), members: membersOf(pot).map((m) => showMember(m, pot, viewer)) }]
   }],
-  // 같은 팟 사람의 정보입니다. 층은 개인정보라 팟 상세에 넣지 않고, 볼 수 있는 사람에게만 따로 줍니다.
-  // 총대는 모두를, 참여자는 총대를, 확정된 참여자는 팟원까지 볼 수 있습니다.
+  // 팟 사람의 정보입니다. 팟에 참여하지 않았어도 로그인한 사람이면 볼 수 있습니다.
+  // 층은 개인정보라 로그인 없이 열리는 팟 상세에는 넣지 않고 여기에서만 줍니다.
   ['GET', '/api/pots/:id/people/:userId', ({ id, userId }) => {
-    const viewer = needLogin()
+    needLogin()
     const pot = findPot(id)
     const target = userOf(Number(userId))
     const isHost = target?.id === pot.hostId
     if (!target || (!isHost && !membersOf(pot).some((m) => m.userId === target.id))) throw new Fail(404, 'NOT_FOUND', '이 팟에 없는 사람이에요.')
-    const mine = membersOf(pot).find((m) => m.userId === viewer.id)
-    if (viewer.id !== target.id && viewer.id !== pot.hostId && !(mine && (isHost || mine.paymentStatus === 'CONFIRMED'))) {
-      throw forbidden(mine ? '입금이 확인되면 팟원 정보를 볼 수 있어요.' : '팟에 참여한 사람만 볼 수 있어요.')
-    }
     const { nickname, dorm, zone, floor } = showUser(target)
     return [200, { id: target.id, nickname, dorm, zone, floor, isHost }]
   }],
@@ -554,12 +565,7 @@ const routes = [
         if (quantity > pot.goalQuantity - sum(membersOf(pot), quantityOf)) throw new Fail(409, 'POT_FULL', '남은 수량보다 많아요.')
         items = [{ pdNo: null, name: pot.title, unitPrice: pot.unitPrice, quantity, carted: false }]
       } else {
-        if (new Set(body.items.map((i) => i.pdNo)).size !== body.items.length) throw invalid('같은 상품은 한 줄로 담아 주세요.')
-        items = body.items.map((i) => {
-          const product = db.products.find((p) => p.pdNo === i.pdNo)
-          if (!product) throw new Fail(404, 'NOT_FOUND', '상품을 찾을 수 없어요.')
-          return { pdNo: product.pdNo, name: product.name, unitPrice: product.price, quantity: whole(i.quantity, 1, 99, '수량'), carted: false }
-        })
+        items = daisoItems(body.items)
       }
     }
     const paid = pot.kind !== 'BUY' || isHost // 돈을 보낼 필요가 없으면 바로 확정
@@ -568,6 +574,32 @@ const routes = [
     db.members.push(member)
     if (paid) notify(pot, [pot.hostId], 'JOINED', `${user.nickname} 님이 팟에 참여했어요.`, user.id) // 공동구매는 입금 완료를 누를 때 알립니다.
     return [201, { ...showMember(member, pot, user), bankAccount: pot.bankAccount }]
+  }],
+  // 다이소 팟의 총대가 담은 상품을 통째로 바꿉니다. 총대는 입금하지 않으므로 모집 중에는 언제든 고칠 수 있습니다.
+  ['PATCH', '/api/pots/:id/members/me', ({ id, body }) => {
+    const { user, pot, member } = myMember(id)
+    if (pot.hostId !== user.id) throw forbidden('총대만 할 수 있어요.')
+    if (pot.buyType !== 'DAISO' || pot.stage !== 'RECRUITING') throw wrongStage()
+    if (!Array.isArray(body.items)) throw invalid('상품을 골라 주세요.')
+    member.items = daisoItems(body.items, member.items)
+    if (!member.items.length) db.members = db.members.filter((m) => m !== member)
+    return [200, showPot(pot, user)]
+  }],
+  // 참여자가 물건을 받았는지 답합니다. 총대가 나눠 줬다고 하기 전에도 받았다고는 할 수 있습니다.
+  ['POST', '/api/pots/:id/members/me/receipt', ({ id, body }) => {
+    const { user, pot, member } = myMember(id)
+    if (pot.kind !== 'BUY' || pot.stage !== 'SHIPPING' || pot.hostId === user.id || member.receipt === 'RECEIVED') throw wrongStage()
+    if (body.received === true) {
+      Object.assign(member, { receipt: 'RECEIVED', receiptProblem: null, receivedAt: new Date().toISOString() })
+      notify(pot, [pot.hostId], 'RECEIVED', `${user.nickname} 님이 물건을 받았다고 했어요.`)
+      finishIfReceived(pot)
+    } else {
+      if (!pot.receiveUntil) throw wrongStage()
+      if (!Object.hasOwn(RECEIPT_PROBLEMS, body.problem)) throw invalid('어떤 문제인지 골라 주세요.')
+      Object.assign(member, { receipt: 'PROBLEM', receiptProblem: body.problem })
+      notify(pot, [pot.hostId], 'RECEIPT_PROBLEM', `${user.nickname} 님이 문제를 알렸어요. ${RECEIPT_PROBLEMS[body.problem]} 팟원 대화에서 이야기해 주세요.`)
+    }
+    return [200, showMember(member, pot, user)]
   }],
   ['DELETE', '/api/pots/:id/members/me', ({ id }) => {
     const { user, pot, member } = myMember(id)
@@ -751,13 +783,23 @@ const routes = [
     }
     return [200, now.tracking]
   }],
+  // 총대가 물건을 나눠 줬다고 알립니다. 팟은 참여자가 모두 받았다고 답해야 끝납니다.
+  ['POST', '/api/pots/:id/handout', ({ id }) => {
+    const { user, pot } = hostPot(id)
+    if (pot.kind !== 'BUY' || pot.stage !== 'SHIPPING' || pot.receiveUntil) throw wrongStage()
+    pot.receiveUntil = new Date(Date.now() + RECEIVE_HOURS * 3600000).toISOString()
+    const waiting = receivers(pot).filter((m) => !m.receipt).map((m) => m.userId)
+    notify(pot, waiting, 'HANDED_OUT', `총대가 물건을 나눠 줬어요. ${dateTime(pot.receiveUntil)}까지 잘 받았는지 답해 주세요.`)
+    finishIfReceived(pot) // 받을 사람이 없거나 이미 모두 받았으면 바로 끝납니다.
+    return [200, showPot(pot, user)]
+  }],
   ['POST', '/api/pots/:id/next', ({ id }) => {
     const { user, pot } = hostPot(id)
     if (pot.splitUntil) throw wrongStage() // 배송비 대답을 기다리는 동안에는 주문할 수 없습니다.
-    const next = { ORDERING: 'SHIPPING', SHIPPING: 'DONE', ONGOING: 'DONE' }[pot.stage]
+    const next = { ORDERING: 'SHIPPING', ONGOING: 'DONE' }[pot.stage] // 공동구매는 모두 받았다고 답하면 끝납니다.
     if (!next) throw wrongStage()
     pot.stage = next
-    const message = next === 'SHIPPING' ? '총대가 주문했어요. 배송을 기다려 주세요.' : pot.kind === 'BUY' ? '나눔이 끝났어요.' : '팟이 끝났어요.'
+    const message = next === 'SHIPPING' ? '총대가 주문했어요. 배송을 기다려 주세요.' : '팟이 끝났어요.'
     notify(pot, membersOf(pot).map((m) => m.userId), next, message, user.id)
     return [200, showPot(pot, user)]
   }],
@@ -831,6 +873,17 @@ function byDeadline(a, b) {
   const open = (p) => p.stage === 'RECRUITING'
   const gap = new Date(a.deadlineAt) - new Date(b.deadlineAt)
   return open(b) - open(a) || (open(a) ? gap : -gap) || b.id - a.id
+}
+
+// 다이소 상품 목록을 확인해 저장할 모양으로 바꿉니다. 이미 담아 둔 상품(old)은 담을 때의 가격을 그대로 씁니다.
+function daisoItems(list, old = []) {
+  if (new Set(list.map((i) => i.pdNo)).size !== list.length) throw invalid('같은 상품은 한 줄로 담아 주세요.')
+  return list.map((i) => {
+    const had = old.find((o) => o.pdNo === i.pdNo)
+    const product = db.products.find((p) => p.pdNo === i.pdNo)
+    if (!had && !product) throw new Fail(404, 'NOT_FOUND', '상품을 찾을 수 없어요.')
+    return { pdNo: i.pdNo, name: had?.name ?? product.name, unitPrice: had?.unitPrice ?? product.price, quantity: whole(i.quantity, 1, 99, '수량'), carted: false }
+  })
 }
 
 function newMember(pot, user, items, paymentStatus, refundAccount = null) {

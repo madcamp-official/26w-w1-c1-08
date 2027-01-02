@@ -66,8 +66,10 @@ export const api = {
   readCapture: (images, potId) => post('/api/products/capture', { images, potId }),
   stock: (pdNos) => post('/api/products/stock', { pdNos }), // 화면은 stock.js의 checkStock으로 부릅니다.
   join: (id, form) => post(`/api/pots/${id}/members`, form),
+  setMyItems: (id, items) => request('PATCH', `/api/pots/${id}/members/me`, { items }), // 총대가 담은 상품을 통째로 바꿈: [{ pdNo, quantity }]. 비우면 내 몫이 빠집니다.
+  receipt: (id, form) => post(`/api/pots/${id}/members/me/receipt`, form), // 수령 확인: { received: true }, { received: false, problem }
   leave: (id) => request('DELETE', `/api/pots/${id}/members/me`),
-  person: (id, userId) => get(`/api/pots/${id}/people/${userId}`), // 같은 팟 사람의 정보: { id, nickname, zone, dorm, floor, isHost }
+  person: (id, userId) => get(`/api/pots/${id}/people/${userId}`), // 팟 사람의 정보. 로그인하면 누구나 봄: { id, nickname, zone, dorm, floor, isHost }
   reportPayment: (id, target) => post(`/api/pots/${id}/members/me/payment`, { target }),
 
   // 총대
@@ -80,6 +82,7 @@ export const api = {
   splitConsent: (id, agree) => post(`/api/pots/${id}/split-consent`, { agree }), // 참여자의 배송비 나누기 대답
   shipping: (id, form) => post(`/api/pots/${id}/shipping`, form), // 송장 입력과 수정: { courier, trackingNo }
   track: (id) => post(`/api/pots/${id}/track`), // 배송 상태 확인. 참여자도 부릅니다.
+  handOut: (id) => post(`/api/pots/${id}/handout`), // 총대가 물건을 나눠 줬다고 알림. 모두 받았다고 답하면 완료됩니다.
   next: (id) => post(`/api/pots/${id}/next`),
   cancel: (id) => post(`/api/pots/${id}/cancel`),
   order: (id) => get(`/api/pots/${id}/order`),

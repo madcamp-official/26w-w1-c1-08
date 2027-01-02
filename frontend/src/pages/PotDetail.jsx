@@ -15,6 +15,7 @@ import People from '../components/People'
 import PotTabs, { usePotTab } from '../components/PotTabs'
 import { Progress, scopeName, Seats, StageTag } from '../components/PotCard'
 import TalkPanel from '../components/TalkPanel'
+import { MyReceipt } from '../components/Receipt'
 import { LoadError } from '../components/ui'
 
 export default function PotDetail() {
@@ -29,18 +30,20 @@ export default function PotDetail() {
 
   if (!pot) return <div className="main">{error ? <LoadError error={error} retry={reload} /> : <p>불러오는 중이에요.</p>}</div>
 
+  const daisoHost = pot.isHost && pot.buyType === 'DAISO' // 총대가 담은 상품은 '모인 상품'에서 보고 고칩니다.
   const key = `${pot.id}-${user?.id}` // 팟이나 사람이 바뀌면 입력하던 내용을 비웁니다.
   return (
     <div className="main cols" data-tab={tab}>
       {tab !== 'info' && <p className="pot-mini"><b>{pot.title}</b><StageTag pot={pot} /></p>}
-      <PotInfo pot={pot} onJoin={!pot.me && pot.stage === 'RECRUITING' && !pot.isFull && !blocked ? () => open('mine') : null}>{!wide && <Notice notice={notice} />}</PotInfo>
+      <PotInfo pot={pot} onJoin={!pot.me && pot.stage === 'RECRUITING' && !pot.isFull && !blocked ? () => open(daisoHost ? 'work' : 'mine') : null}>{!wide && <Notice notice={notice} />}</PotInfo>
       <div className="stack side">
         {wide && <Notice notice={notice} />}
         {pot.isHost && <HostPanel key={`host-${key}`} pot={pot} reload={reload} />}
         {pot.kind === 'BUY' && pot.stage === 'SHIPPING' && (pot.isHost || (pot.me && !pot.me.left)) && <div data-in={pot.isHost ? 'work' : 'mine'}><Parcel key={`parcel-${key}`} pot={pot} reload={reload} /></div>}
         <div className="part" data-in="mine">
-          {pot.me && <MyPanel pot={pot} reload={reload} />}
-          {(!pot.me || pot.me.left) && !blocked && <JoinPanel key={`join-${key}`} pot={pot} reload={reload} />}
+          {pot.kind === 'BUY' && !pot.isHost && pot.me && !pot.me.left && <MyReceipt key={`receipt-${key}`} pot={pot} reload={reload} />}
+          {pot.me && !daisoHost && <MyPanel pot={pot} reload={reload} />}
+          {(!pot.me || pot.me.left) && !blocked && !daisoHost && <JoinPanel key={`join-${key}`} pot={pot} reload={reload} />}
         </div>
       </div>
       <div className="stack talk" data-in="talk"><TalkPanel key={`talk-${key}`} pot={pot} /></div>
