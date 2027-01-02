@@ -1,9 +1,12 @@
 // 키와 모델을 확인합니다.
 //   npm run check                키와 모델이 되는지 글로 물어보기
-//   npm run check -- 사진.png     캡처 한 장을 실제로 읽어 보기
+//   npm run check -- 사진.png     장바구니 캡처 한 장을 실제로 읽어 보기
+//   npm run check -- 사진.png 상품   쿠팡, 네이버 같은 상품 화면 캡처 한 장을 읽어 보기
 import { readFile } from 'node:fs/promises'
 import { extname } from 'node:path'
-import { BACKUP_MODELS, MODEL, explain, ping, readCart } from './readCart.js'
+import { BACKUP_MODELS, MODEL, explain, ping } from './askAI.js'
+import { readCart } from './readCart.js'
+import { readPage } from './readPage.js'
 
 const TYPES = { '.png': 'image/png', '.jpg': 'image/jpeg', '.jpeg': 'image/jpeg', '.webp': 'image/webp' }
 
@@ -36,7 +39,8 @@ if (file) {
     console.log('[실패] png, jpg, webp 사진만 읽을 수 있어요.')
     process.exit(1)
   }
-  const items = await step('사진 읽기', async () => readCart([{ type, data: (await readFile(file)).toString('base64') }]))
+  const read = process.argv[3] === '상품' ? readPage : readCart
+  const items = await step('사진 읽기', async () => read([{ type, data: (await readFile(file)).toString('base64') }]))
   if (!items) process.exit(1)
   console.table(items)
 }

@@ -238,7 +238,7 @@ header :focus-visible,.hero-band :focus-visible{outline-color:var(--on-band)}
 .hide{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}
 @media(max-width:720px){
 .cols[data-tab=info] [data-in]:not([data-in~=info]),.cols[data-tab=work] [data-in]:not([data-in~=work]),.cols[data-tab=pay] [data-in]:not([data-in~=pay]),.cols[data-tab=mine] [data-in]:not([data-in~=mine]),.cols[data-tab=talk] [data-in]:not([data-in~=talk]){display:none}
-.cols:is([data-tab=info],[data-tab=talk]) .side{display:none}
+.cols:is([data-tab=info],[data-tab=talk]) .side,form[data-tab=item] [data-in=recruit],form[data-tab=recruit] [data-in=item]{display:none}
 .only-phone{display:inline-flex}
 .only-pc{display:none}
 .pot-mini{display:flex;align-items:center;justify-content:space-between;gap:10px}

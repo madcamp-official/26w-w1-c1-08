@@ -3,7 +3,8 @@ import { MAX_PHOTOS } from '../config'
 import { toPhoto } from '../images'
 
 // 팟을 만들 때 상품 사진을 고르는 칸입니다. 고른 사진은 작게 줄여서 들고 있다가 팟과 함께 보냅니다.
-export function PhotoPicker({ photos, onChange, reading, setReading }) {
+// 다른 칸이 Ctrl+V를 쓰는 동안에는 canPaste를 꺼 둡니다.
+export function PhotoPicker({ photos, onChange, reading, setReading, canPaste = true }) {
   const [error, setError] = useState('')
   const add = async (files) => {
     if (!files.length || reading) return
@@ -20,7 +21,7 @@ export function PhotoPicker({ photos, onChange, reading, setReading }) {
     const paste = (e) => {
       const files = [...e.clipboardData.files].filter((f) => f.type.startsWith('image/'))
       const typing = e.target.closest?.('input, textarea') && e.clipboardData.getData('text/plain')
-      if (!files.length || typing) return // 글을 붙여 넣는 중이면 그대로 둡니다.
+      if (!canPaste || !files.length || typing) return // 글을 붙여 넣는 중이면 그대로 둡니다.
       e.preventDefault()
       add(files)
     }
@@ -47,7 +48,7 @@ export function PhotoPicker({ photos, onChange, reading, setReading }) {
           </label>
         )}
       </div>
-      {error ? <small className="error" role="alert">{error}</small> : <small>{MAX_PHOTOS}장까지 올릴 수 있고, 첫 사진이 목록에 보여요.<span className="only-pc"> 복사한 사진은 Ctrl+V로 넣어도 돼요.</span></small>}
+      {error ? <small className="error" role="alert">{error}</small> : <small>{MAX_PHOTOS}장까지 올릴 수 있고, 첫 사진이 목록에 보여요.{canPaste && <span className="only-pc"> 복사한 사진은 Ctrl+V로 넣어도 돼요.</span>}</small>}
     </div>
   )
 }

@@ -4,7 +4,31 @@ export const MAX_SLICES = 8
 const MAX_TOTAL = 4_000_000 // 배포한 서버가 한 번에 받는 크기(4.5MB)보다 조금 작게 보냅니다.
 
 export async function toSlices(files) {
-  const slices = [] // 잘라 낸 그림(canvas)
+  return encode(await cut(files))
+}
+
+// 쇼핑몰 상품 화면을 읽을 때 씁니다. images는 AI에게 보내고, crop은 AI가 알려 준 위치의 상품 사진을 원래 화질로 잘라 냅니다.
+export async function toPage(files) {
+  const slices = await cut(files)
+  const crop = async ({ image, box: [top, left, bottom, right] }) => {
+    const { canvas, file, scale, top: from } = slices[image]
+    const source = await createImageBitmap(file)
+    const x = (left / 1000) * canvas.width / scale
+    const y = ((top / 1000) * canvas.height + from) / scale
+    const width = Math.round(Math.min(((right - left) / 1000) * canvas.width / scale, source.width - x))
+    const height = Math.round(Math.min(((bottom - top) / 1000) * canvas.height / scale, source.height - y))
+    if (width < 60 || height < 60) return null // 너무 작으면 상품 사진으로 쓸 수 없습니다.
+    const photo = Object.assign(document.createElement('canvas'), { width, height })
+    photo.getContext('2d').drawImage(source, x, y, width, height, 0, 0, width, height)
+    source.close()
+    return toPhoto(photo)
+  }
+  return { images: encode(slices), crop }
+}
+
+// 캡처를 AI에게 보낼 조각으로 자릅니다. → [{ canvas, file, scale: 줄인 비율, top: 줄인 그림에서 시작하는 높이 }]
+async function cut(files) {
+  const slices = []
   for (const file of files) {
     const image = await createImageBitmap(file)
     const scale = Math.min(1, WIDTH / image.width)
@@ -20,12 +44,16 @@ export async function toSlices(files) {
       context.fillStyle = '#fff'
       context.fillRect(0, 0, width, height)
       context.drawImage(image, 0, -top, width, full)
-      slices.push(canvas)
+      slices.push({ canvas, file, scale, top })
     }
     image.close()
   }
+  return slices
+}
+
+function encode(slices) {
   for (const quality of [0.9, 0.75, 0.6]) { // 너무 크면 화질을 조금씩 낮춥니다.
-    const images = slices.map((canvas) => ({ type: 'image/jpeg', data: canvas.toDataURL('image/jpeg', quality).split(',')[1] }))
+    const images = slices.map(({ canvas }) => ({ type: 'image/jpeg', data: canvas.toDataURL('image/jpeg', quality).split(',')[1] }))
     if (images.reduce((sum, i) => sum + i.data.length, 0) <= MAX_TOTAL) return images
   }
   throw new Error('캡처가 너무 커요. 나눠서 올려 주세요.')

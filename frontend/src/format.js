@@ -43,5 +43,14 @@ export function safeUrl(text) {
   }
 }
 
+// 상품 링크의 주소로 어느 쇼핑몰인지 알려 줍니다. 모르는 곳이면 주소를 그대로 씁니다.
+const SHOPS = { 'coupang.com': '쿠팡', 'naver.com': '네이버', 'naver.me': '네이버', '11st.co.kr': '11번가', 'gmarket.co.kr': 'G마켓', 'auction.co.kr': '옥션', 'ssg.com': 'SSG', 'daisomall.co.kr': '다이소몰' }
+export function shopName(link) {
+  if (!safeUrl(link)) return null
+  const host = new URL(link).hostname.replace(/^(www|m)\./, '')
+  const known = Object.keys(SHOPS).find((domain) => host === domain || host.endsWith(`.${domain}`))
+  return known ? SHOPS[known] : host
+}
+
 // 한 가지 상품 팟의 한 개 금액: (상품 전체 가격 + 배송비) ÷ 상품 전체 개수. 1원 아래는 반올림합니다.
 export const pricePerPiece = ({ itemPrice, shippingFee, goalQuantity }) => Math.max(1, Math.round((Number(itemPrice) + Number(shippingFee)) / Number(goalQuantity)))
