@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react'
 import { api } from '../api'
-import { COURIERS } from '../config'
+import { COURIERS, REAL_POT } from '../config'
 import { dateTime } from '../format'
 import { useAction } from '../hooks'
 import { CopyButton, Field } from './ui'
@@ -12,11 +12,11 @@ export default function Parcel({ pot, reload }) {
   const [editing, setEditing] = useState(false)
   const { trackingNo } = pot
   useEffect(() => {
-    if (trackingNo) api.track(pot.id).then(reload, () => {}) // 실패해도 송장번호와 조회 링크는 그대로 보입니다.
+    if (trackingNo && !REAL_POT) api.track(pot.id).then(reload, () => {}) // 실패해도 송장번호와 조회 링크는 그대로 보입니다. 진짜 백엔드에는 아직 이 기능이 없어 링크만 보입니다.
   }, [pot.id, trackingNo, reload])
 
   if (pot.isHost && (!trackingNo || editing)) return <ParcelForm pot={pot} reload={reload} onDone={() => setEditing(false)} canClose={editing} />
-  if (!trackingNo) return <section className="box"><h2>배송</h2><p>총대가 주문했어요. 송장번호가 나오면 알려 드릴게요.</p></section>
+  if (!trackingNo) return <section className="box"><h2>배송</h2><p>총대가 주문했어요. 송장번호가 나오면 {REAL_POT ? '여기에 보여요' : '알려 드릴게요'}.</p></section>
 
   const courier = COURIERS.find((c) => c.name === pot.courier)
   const now = pot.tracking
@@ -44,7 +44,7 @@ function ParcelForm({ pot, reload, onDone, canClose }) {
   return (
     <form className="box" onSubmit={submit} aria-label="송장 입력">
       <h2>송장번호 {canClose ? '고치기' : '넣기'}</h2>
-      {!canClose && <p className="sub">쇼핑몰에서 송장번호가 나오면 넣어 주세요. 팟원에게 알림이 가요.</p>}
+      {!canClose && <p className="sub">쇼핑몰에서 송장번호가 나오면 넣어 주세요. {REAL_POT ? '팟원도 바로 볼 수 있어요.' : '팟원에게 알림이 가요.'}</p>}
       <Field as="select" label="택배사" value={courier} onChange={(e) => setCourier(e.target.value)}>{COURIERS.map((c) => <option key={c.name}>{c.name}</option>)}</Field>
       <Field label="송장번호" required maxLength="40" autoComplete="off" inputMode={courier === '기타' ? 'text' : 'numeric'} value={trackingNo} onChange={(e) => setTrackingNo(e.target.value)} />
       <button className="go wide" disabled={busy}>저장하기</button>

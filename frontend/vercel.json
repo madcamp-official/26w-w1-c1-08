@@ -1,15 +1,39 @@
 {
   "$schema": "https://openapi.vercel.sh/vercel.json",
   "framework": "vite",
-  "buildCommand": "VITE_USE_MOCK=true VITE_CAPTURE_API=true npm run build",
+  "buildCommand": "VITE_USE_MOCK=false VITE_CAPTURE_API=true npm run build",
   "rewrites": [
     {
       "source": "/api/products/:path*",
       "destination": "https://dorm-pot-capture.vercel.app/api/products/:path*"
     },
     {
+      "source": "/api/auth/:path*",
+      "destination": "https://dorm-pot-backend.vercel.app/api/auth/:path*"
+    },
+    {
+      "source": "/api/users/:path*",
+      "destination": "https://dorm-pot-backend.vercel.app/api/users/:path*"
+    },
+    {
+      "source": "/api/me",
+      "destination": "https://dorm-pot-backend.vercel.app/api/me"
+    },
+    {
       "source": "/api/dorms",
       "destination": "https://dorm-pot-backend.vercel.app/api/dorms"
+    },
+    {
+      "source": "/api/banks",
+      "destination": "https://dorm-pot-backend.vercel.app/api/banks"
+    },
+    {
+      "source": "/api/pots",
+      "destination": "https://dorm-pot-backend.vercel.app/api/pots"
+    },
+    {
+      "source": "/api/pots/:path*",
+      "destination": "https://dorm-pot-backend.vercel.app/api/pots/:path*"
     },
     {
       "source": "/((?!api/).*)",

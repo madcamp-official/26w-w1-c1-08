@@ -1,3 +1,4 @@
+import { REAL_POT } from '../config'
 import { dateTime } from '../format'
 import { scopeName } from './PotCard'
 
@@ -16,7 +17,8 @@ export function noticeOf(pot, user) {
     if (inside) return null
     return pot.stage === 'DONE' ? ['이미 끝난 팟이에요', '모두 마무리돼서 더 참여할 수 없어요.', true] : ['모집이 끝났어요', '이미 진행하고 있어서 새로 참여할 수 없어요.', true]
   }
-  if (!inside && user && !pot.inScope) return ['모집 범위가 달라요', `${scopeName(pot)}에 사는 사람만 참여할 수 있어요. 내 기숙사는 ${user.dorm.name}이에요.`, true]
+  if (!inside && user && !pot.inScope) return ['모집 범위가 달라요', `${scopeName(pot)}에 사는 사람만 참여할 수 있어요. ${user.dorm ? `내 기숙사는 ${user.dorm.name}이에요.` : `나는 ${user.zone.name} 권역에서 자취하고 있어요.`}`, true]
+  if (REAL_POT && pot.buyType === 'DAISO' && !inside) return ['다이소 팟 참여는 준비하고 있어요', '다이소 상품을 담는 기능이 생기면 참여할 수 있어요.', true]
   if (!inside && pot.isFull) {
     return pot.seats.waiting
       ? ['지금은 자리가 모두 찼어요', `입금이나 확인을 기다리는 자리가 ${pot.seats.waiting}${pot.buyType === 'SINGLE' ? '개' : '명'} 있어요. 포기하는 사람이 있으면 바로 참여할 수 있게 바뀌어요.`, true]

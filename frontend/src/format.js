@@ -52,5 +52,5 @@ export function shopName(link) {
   return known ? SHOPS[known] : host
 }
 
-// 한 가지 상품 팟의 한 개 금액: (상품 전체 가격 + 배송비) ÷ 상품 전체 개수. 1원 아래는 반올림합니다.
-export const pricePerPiece = ({ itemPrice, shippingFee, goalQuantity }) => Math.max(1, Math.round((Number(itemPrice) + Number(shippingFee)) / Number(goalQuantity)))
+// 한 가지 상품 팟의 한 개 금액: (상품 전체 가격 + 배송비) ÷ 상품 전체 개수. 1원 아래는 올립니다(백엔드와 같음).
+export const pricePerPiece = ({ itemPrice, shippingFee, goalQuantity }) => Math.max(1, Math.ceil((Number(itemPrice) + Number(shippingFee)) / Number(goalQuantity)))

@@ -87,7 +87,7 @@ function Payments({ pot, action: { busy, run } }) {
 }
 
 // 마감된 팟에서 누르면 기간을 고르는 칸이 펼쳐집니다. 연장할 수 없으면 나오지 않습니다.
-function ExtendButton({ pot, action }) {
+export function ExtendButton({ pot, action }) {
   const [open, setOpen] = useState(false)
   if (extendBlock(pot)) return null
   return (

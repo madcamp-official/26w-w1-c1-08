@@ -85,7 +85,7 @@ function AskSplit({ pot, busy, run }) {
 }
 
 // 자리를 맡아 둔 남은 시간입니다. 끝나면 팟을 다시 불러옵니다.
-function Hold({ until, onEnd }) {
+export function Hold({ until, onEnd }) {
   const [now, setNow] = useState(Date.now)
   const left = Math.max(0, Math.ceil((new Date(until) - now) / 1000))
   useEffect(() => {

@@ -1,12 +1,14 @@
 // 백엔드가 준비되기 전까지 쓰는 가짜 API입니다. 데이터는 이 브라우저의 localStorage에만 저장됩니다.
 // 규칙은 명세서와 같으므로, 진짜 백엔드를 만들 때 참고용으로 써도 됩니다.
-import { COURIERS, TRACK_HOURS, FREE_SHIPPING, SHIPPING_FEE, SPLIT_HOURS, WAIT_HOURS, RECEIVE_HOURS, RECEIPT_PROBLEMS, REOPEN_HOURS, LIMIT_HOURS, TOTAL_HOURS, DEFAULT_HOURS, PROFILE_LOCK_DAYS, MAX_FLOOR, PAGE_SIZE, KINDS, STATUSES, EMAIL_DOMAIN, VERIFY_EMAIL, HOLD_MINUTES, MAX_PHOTOS } from '../config'
+import { COURIERS, TRACK_HOURS, FREE_SHIPPING, SHIPPING_FEE, SPLIT_HOURS, WAIT_HOURS, RECEIVE_HOURS, RECEIPT_PROBLEMS, REOPEN_HOURS, LIMIT_HOURS, TOTAL_HOURS, DEFAULT_HOURS, PROFILE_LOCK_DAYS, MAX_FLOOR, MAX_NICKNAME, PAGE_SIZE, KINDS, STATUSES, REAL_ACCOUNT, HOLD_MINUTES, MAX_PHOTOS } from '../config'
 import { toZones } from '../dorms'
 import { dateOnly, dateTime, duration, pricePerPiece, safeUrl, won } from '../format'
 import { seed, CATALOG } from './seed'
 
 const KEY = 'dorm-pot-mock-1'
+const TRIAL_SCHOOL = '카이스트' // 예시 데이터의 학교
 let db = load()
+if (REAL_ACCOUNT) db.sessionUserId = null // 누구인지는 진짜 백엔드가 알려 줍니다(enterAs).
 
 function load() {
   try {
@@ -25,9 +27,23 @@ function save() {
 }
 
 /* ── 체험 모드에서만 쓰는 기능 ── */
-export const trialUsers = () => db.users.map((u) => ({ id: u.id, label: `${u.nickname} (${dormOf(u.dormId).name})` }))
+export const trialUsers = () => db.users.map((u) => ({ id: u.id, label: `${u.nickname} (${showHome(u).dormName ?? '자취'})` }))
 export function trialLogin(id) {
   db.sessionUserId = id
+  save()
+}
+// 진짜 백엔드로 로그인한 사람(api.js의 toUser)이 이 가짜 API의 팟을 쓸 수 있게 합니다. null이면 로그아웃입니다.
+export function enterAs(account) {
+  db.sessionUserId = account?.id ?? null
+  if (account) {
+    const { id, email, nickname, floor, zone, dorm } = account
+    // 다른 학교의 권역과 기숙사는 예시 데이터에 없으므로 더해 둡니다.
+    if (!zoneOf(zone.id)) db.zones.push({ ...zone, example: true })
+    if (dorm && !dormOf(dorm.id)) db.dorms.push({ ...dorm, zoneId: zone.id, example: true })
+    const user = { id, email, nickname, floor, dormId: dorm?.id ?? null, zoneId: zone.id }
+    if (userOf(id)) Object.assign(userOf(id), user)
+    else db.users.push(user)
+  }
   save()
 }
 export function trialReset() {
@@ -52,6 +68,7 @@ const nextId = () => ++db.lastId
 const sum = (list, fn) => list.reduce((total, x) => total + fn(x), 0)
 const dormOf = (id) => db.dorms.find((d) => d.id === id)
 const zoneOf = (id) => db.zones.find((z) => z.id === id)
+const zoneIdOf = (user) => dormOf(user.dormId)?.zoneId ?? user.zoneId // 자취생은 기숙사(dormId)가 null이고 권역만 있습니다.
 const userOf = (id) => db.users.find((u) => u.id === id)
 const membersOf = (pot) => db.members.filter((m) => m.potId === pot.id && !m.left)
 const everMembersOf = (pot) => db.members.filter((m) => m.potId === pot.id) // 배송비를 나누지 않고 빠진 사람(left)까지
@@ -127,13 +144,15 @@ function whole(value, min, max, label) {
 }
 
 /* ── 응답 모양 만들기 ── */
-function showUser(u) {
-  const dorm = dormOf(u.dormId)
+function showAccount(u) {
+  const { dormName, zoneName, floor } = showHome(u)
   return {
-    id: u.id, email: u.email, nickname: u.nickname, dorm: { id: dorm.id, name: dorm.name }, zone: zoneOf(dorm.zoneId), floor: u.floor ?? null,
-    nicknameLockedUntil: lockedUntil(u.nicknameChangedAt), dormLockedUntil: lockedUntil(u.dormChangedAt), // 지금 바꿀 수 있으면 null
+    id: u.id, email: u.email, nickname: u.nickname, floor, schoolName: TRIAL_SCHOOL,
+    dormId: u.dormId, dormName, zoneId: zoneIdOf(u), zoneName,
+    nicknameChangeableAt: lockedUntil(u.nicknameChangedAt), dormChangeableAt: lockedUntil(u.dormChangedAt),
   }
 }
+const showHome = (u) => ({ zoneName: zoneOf(zoneIdOf(u)).name, dormName: dormOf(u.dormId)?.name ?? null, floor: u.floor ?? null })
 // 마지막으로 바꾼 때부터 PROFILE_LOCK_DAYS가 지나야 다시 바꿀 수 있습니다. 가입할 때 정한 것은 바꾼 것으로 세지 않습니다.
 function lockedUntil(changedAt) {
   const until = changedAt && new Date(changedAt).getTime() + PROFILE_LOCK_DAYS * 86400000
@@ -191,7 +210,7 @@ function showPot(pot, viewer) {
     bankAccount: mine || isHost ? bankAccount : null, // 계좌는 참여자와 총대에게만
   }
 }
-const inScope = (pot, user) => (pot.dormId ? user.dormId === pot.dormId : dormOf(user.dormId)?.zoneId === pot.zoneId)
+const inScope = (pot, user) => (pot.dormId ? user.dormId === pot.dormId : zoneIdOf(user) === pot.zoneId)
 
 /* ── 요청 준비 ── */
 function expirePots() {
@@ -326,19 +345,23 @@ function mergedOrder(pot) {
 }
 const showComment = (m, pot) => ({ id: m.id, parentId: m.parentId, user: brief(m.userId), isHost: m.userId === pot.hostId, body: m.body, createdAt: m.createdAt })
 function checkNickname(value, userId) {
-  const nickname = text(value, 20, '닉네임')
+  const nickname = text(value, MAX_NICKNAME, '닉네임')
   if (db.users.some((u) => u.nickname === nickname && u.id !== userId)) throw new Fail(409, 'ALREADY_EXISTS', '이미 쓰고 있는 닉네임이에요.')
   return nickname
 }
-function checkDorm(id) {
-  if (!dormOf(Number(id))) throw invalid('기숙사를 골라 주세요.')
-  return Number(id)
+// 기숙사에 살면 dormId와 floor를, 자취하면 zoneId만 받습니다.
+function checkHome({ dormId = null, zoneId, floor }) {
+  if (dormId !== null) {
+    if (!dormOf(dormId)) throw invalid('우리 학교 기숙사나 권역을 골라 주세요.')
+    return { dormId, zoneId: dormOf(dormId).zoneId, floor: whole(floor, 1, MAX_FLOOR, '층') }
+  }
+  if (!zoneOf(zoneId)) throw invalid('우리 학교 기숙사나 권역을 골라 주세요.')
+  return { dormId, zoneId, floor: null }
 }
 function checkEmail(value) {
   const email = text(value, 255, '학교 메일').toLowerCase()
   const [id, domain, ...rest] = email.split('@')
-  if (!/^[a-z0-9._+-]+$/.test(id) || domain !== EMAIL_DOMAIN || rest.length) throw invalid(`아이디@${EMAIL_DOMAIN} 주소를 적어 주세요.`)
-  if (db.users.some((u) => u.email === email)) throw new Fail(409, 'ALREADY_EXISTS', '이미 가입한 메일이에요.')
+  if (!/^[a-z0-9._+-]+$/.test(id) || domain !== 'kaist.ac.kr' || rest.length) throw invalid('체험 모드에서는 아이디@kaist.ac.kr 주소만 쓸 수 있어요.')
   return email
 }
 
@@ -356,8 +379,7 @@ let dormsLoading = null
 const loadDorms = () => (dormsLoading ??= fetchDorms())
 async function fetchDorms() {
   const data = await fetch('/api/dorms', { signal: AbortSignal.timeout(5000) }).then((r) => (r.ok ? r.json() : null)).catch(() => null)
-  // 옛 백엔드의 배열에는 학교 이름이 없어 다른 학교 기숙사를 걸러 낼 수 없으므로 쓰지 않습니다.
-  const zones = Array.isArray(data) ? [] : toZones(data)
+  const zones = toZones(data, TRIAL_SCHOOL)
   if (!zones.some((z) => z.dorms?.length)) {
     console.warn('백엔드에서 우리 학교 기숙사 목록을 읽지 못해 예시 데이터의 목록을 보여 줍니다.')
     dormsLoading = null // 다음에 다시 읽습니다.
@@ -369,23 +391,32 @@ async function fetchDorms() {
   db.dorms = merge(zones.flatMap((z) => z.dorms.map(({ id, name }) => ({ id, name, zoneId: z.id }))), db.dorms)
 }
 
-loadDorms() // 사이트를 열 때 미리 읽어 둡니다.
+if (!REAL_ACCOUNT) loadDorms() // 사이트를 열 때 미리 읽어 둡니다.
 
 /* ── 주소별 동작: [방식, 주소, 함수] ── */
 const routes = [
-  ['POST', '/api/auth/email-code', ({ body }) => {
+  ['POST', '/api/auth/send-code', ({ body }) => {
     checkEmail(body.email)
-    return [204]
+    return [200, { ok: true }]
+  }],
+  ['POST', '/api/auth/verify-code', ({ body }) => {
+    const email = checkEmail(body.email)
+    if (body.code !== '123456') throw new Fail(422, 'CODE_INVALID', '인증번호가 틀렸거나 만료됐어요.')
+    db.verifiedEmail = email
+    db.sessionUserId = db.users.find((u) => u.email === email)?.id ?? null // 이미 가입한 사람은 바로 로그인됩니다.
+    return [200, { verified: true }]
   }],
   ['POST', '/api/auth/signup', async ({ body }) => {
-    const email = checkEmail(body.email)
-    if (VERIFY_EMAIL && body.code !== '123456') throw invalid('인증번호가 맞지 않아요.')
+    const email = db.verifiedEmail
+    if (!email) throw forbidden('학교 메일 인증을 먼저 해주세요.')
+    if (db.users.some((u) => u.email === email)) throw new Fail(409, 'CONFLICT', '이미 가입한 메일이에요.')
     if (String(body.password ?? '').length < 8) throw invalid('비밀번호는 8자 이상으로 정해 주세요.')
-    const passwordHash = await hashPassword(email, body.password)
-    const user = { id: nextId(), email, passwordHash, nickname: checkNickname(body.nickname), dormId: checkDorm(body.dormId), floor: whole(body.floor, 1, MAX_FLOOR, '층') }
+    const nickname = checkNickname(body.nickname)
+    const user = { id: nextId(), email, passwordHash: await hashPassword(email, body.password), nickname, ...checkHome(body) }
     db.users.push(user)
     db.sessionUserId = user.id
-    return [201, showUser(user)]
+    db.verifiedEmail = null
+    return [201, { user: showAccount(user) }]
   }],
   ['POST', '/api/auth/login', async ({ body }) => {
     const user = db.users.find((u) => u.email === String(body.email).trim().toLowerCase())
@@ -393,33 +424,32 @@ const routes = [
     if (!user || !body.password) throw wrong
     if (user.passwordHash && user.passwordHash !== await hashPassword(user.email, body.password)) throw wrong // 예시 사람은 비밀번호가 없습니다.
     db.sessionUserId = user.id
-    return [200, showUser(user)]
+    return [200, { user: showAccount(user) }]
   }],
   ['POST', '/api/auth/logout', () => {
     needLogin()
     db.sessionUserId = null
-    return [204]
+    return [200, { ok: true }]
   }],
   ['GET', '/api/dorms', async () => {
     // 백엔드가 쉬다가 깨어나면 몇 초 걸립니다. 0.3초만 기다리고, 늦으면 가지고 있는 목록을 먼저 보여 줍니다.
     await Promise.race([loadDorms(), new Promise((r) => setTimeout(r, 300))])
-    return [200, db.zones.filter((z) => !z.example).map(({ id, name }) => ({ id, name, dorms: db.dorms.filter((d) => d.zoneId === id && !d.example).map(({ id, name }) => ({ id, name })) }))]
+    return [200, { dorms: db.dorms.filter((d) => !d.example).map(({ id, name, zoneId }) => ({ id, name, zoneId, zoneName: zoneOf(zoneId).name, schoolName: TRIAL_SCHOOL })) }]
   }],
-  ['GET', '/api/me', () => [200, showUser(needLogin())]],
+  ['GET', '/api/me', () => [200, { user: showAccount(needLogin()), myPots: [], joinedPots: [] }]],
   ['PATCH', '/api/me', ({ body }) => {
     const user = needLogin()
     const nickname = checkNickname(body.nickname, user.id)
-    const dormId = checkDorm(body.dormId)
-    const floor = whole(body.floor, 1, MAX_FLOOR, '층') // 층은 언제든 바꿀 수 있습니다.
-    const now = new Date().toISOString()
-    const change = (name, value, label) => {
-      if (user[name] === value) return {}
-      const until = lockedUntil(user[`${name === 'dormId' ? 'dorm' : name}ChangedAt`])
+    const home = checkHome(body) // 층은 언제든 바꿀 수 있습니다.
+    const change = (key, changed, label) => {
+      if (!changed) return {}
+      const until = lockedUntil(user[key])
       if (until) throw new Fail(409, 'CHANGE_LOCKED', `${label} ${dateOnly(until)}부터 다시 바꿀 수 있어요.`)
-      return { [name]: value, [`${name === 'dormId' ? 'dorm' : name}ChangedAt`]: now }
+      return { [key]: new Date().toISOString() }
     }
-    Object.assign(user, { ...change('nickname', nickname, '닉네임은'), ...change('dormId', dormId, '기숙사는'), floor })
-    return [200, showUser(user)]
+    const moved = home.dormId !== user.dormId || home.zoneId !== zoneIdOf(user)
+    Object.assign(user, { ...change('nicknameChangedAt', nickname !== user.nickname, '닉네임은'), ...change('dormChangedAt', moved, '사는 곳은'), nickname, ...home })
+    return [200, { user: showAccount(user) }]
   }],
 
   ['GET', '/api/pots', ({ query }) => {
@@ -451,6 +481,7 @@ const routes = [
     if (single && !safeUrl(body.link)) throw invalid('상품 링크는 https://로 시작해야 해요.')
     // 세탁은 기숙사로 고정하고 나머지는 권역 전체와 내 기숙사 중에 고른 대로 합니다.
     const dormOnly = body.kind === 'WASH' || body.scope === 'DORM'
+    if (dormOnly && !user.dormId) throw invalid('기숙사에 사는 사람만 기숙사 팟을 만들 수 있어요.')
     const pot = {
       id: nextId(),
       hostId: user.id,
@@ -458,7 +489,7 @@ const routes = [
       buyType: buy ? body.buyType : null,
       title: text(body.title, 40, '제목'),
       description: text(body.description, 300, '설명', false),
-      zoneId: dormOf(user.dormId).zoneId,
+      zoneId: zoneIdOf(user),
       dormId: dormOnly ? user.dormId : null,
       place: text(body.place, 40, '만날 장소'),
       deadlineAt: new Date(deadline).toISOString(),
@@ -490,18 +521,15 @@ const routes = [
     const viewer = session()
     return [200, { ...showPot(pot, viewer), members: membersOf(pot).map((m) => showMember(m, pot, viewer)) }]
   }],
-  // 팟 사람의 정보입니다. 팟에 참여하지 않았어도 로그인한 사람이면 볼 수 있습니다.
+  // 사람의 정보입니다. 팟에 참여하지 않았어도 로그인한 사람이면 볼 수 있습니다.
   // 층은 개인정보라 로그인 없이 열리는 팟 상세에는 넣지 않고 여기에서만 줍니다.
-  ['GET', '/api/pots/:id/people/:userId', ({ id, userId }) => {
+  ['GET', '/api/users/:id', ({ id }) => {
     needLogin()
-    const pot = findPot(id)
-    const target = userOf(Number(userId))
-    const isHost = target?.id === pot.hostId
-    if (!target || (!isHost && !membersOf(pot).some((m) => m.userId === target.id))) throw new Fail(404, 'NOT_FOUND', '이 팟에 없는 사람이에요.')
-    const { nickname, dorm, zone, floor } = showUser(target)
-    return [200, { id: target.id, nickname, dorm, zone, floor, isHost }]
+    const target = db.users.find((u) => String(u.id) === id)
+    if (!target) throw new Fail(404, 'NOT_FOUND', '없는 회원이에요.')
+    return [200, { profile: showHome(target) }]
   }],
-  // 체험 모드에서는 사진을 읽지 않고 예시를 돌려줍니다.
+ // 체험 모드에서는 사진을 읽지 않고 예시를 돌려줍니다.
   ['POST', '/api/products/capture', ({ body }) => {
     needLogin()
     if (body.potId) { // 주문 대조 예시: 첫 상품은 수량이 다르고 마지막 상품은 빠져 있습니다.
