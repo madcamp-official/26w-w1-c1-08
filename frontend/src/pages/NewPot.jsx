@@ -2,15 +2,15 @@ import { useState } from 'react'
 import { useNavigate } from 'react-router'
 import { api } from '../api'
 import { useAuth } from '../auth'
-import { CATEGORIES, FREE_SHIPPING, KINDS, LIMIT_HOURS, SHIPPING_FEE, WAIT_HOURS } from '../config'
-import { pricePerPiece, safeUrl, toInputTime, won } from '../format'
+import { CATEGORIES, DEFAULT_HOURS, FREE_SHIPPING, KINDS, LIMIT_HOURS, SHIPPING_FEE, TOTAL_HOURS, WAIT_HOURS } from '../config'
+import { duration, pricePerPiece, safeUrl, toInputTime, won } from '../format'
+import { useNow } from '../hooks'
 import { lastList } from '../lastList'
 import { KindIcon } from '../components/KindIcon'
 import { PhotoPicker } from '../components/Photos'
 import { Field, NumberField } from '../components/ui'
 
 const HOUR = 3600000
-const defaultDeadline = (kind) => toInputTime(new Date(Date.now() + Math.min(LIMIT_HOURS[kind], 12) * HOUR))
 
 export default function NewPot() {
   const { user } = useAuth()
@@ -19,7 +19,7 @@ export default function NewPot() {
     const tab = new URLSearchParams(lastList()).get('tab')
     const kind = Object.hasOwn(KINDS, tab) ? tab : 'BUY' // 보던 탭의 종류를 먼저 골라 둡니다.
     return {
-      kind, buyType: 'DAISO', title: '', description: '', scope: 'ZONE', place: '', deadline: defaultDeadline(kind),
+      kind, buyType: 'DAISO', title: '', description: '', scope: 'ZONE', place: '', deadline: null, // null이면 종류마다 정해 둔 기본 시간을 씁니다.
       maxMembers: '4', bankAccount: '', link: '', category: CATEGORIES[0], itemPrice: '', shippingFee: '', goalQuantity: '', perUserLimit: '',
     }
   })
@@ -27,6 +27,9 @@ export default function NewPot() {
   const [photos, setPhotos] = useState([])
   const [reading, setReading] = useState(false) // 고른 사진을 줄이는 중
   const [busy, setBusy] = useState(false)
+
+  const now = useNow()
+  const deadlineFrom = (time) => (form.deadline === null ? time + DEFAULT_HOURS[form.kind] * HOUR : new Date(form.deadline).getTime())
 
   const buy = form.kind === 'BUY'
   const daiso = buy && form.buyType === 'DAISO'
@@ -37,17 +40,15 @@ export default function NewPot() {
   }
   const bind = (name) => ({ value: form[name], error: errors[name], onChange: (e) => update({ [name]: e.target.value }) })
 
-  const scopes = buy
-    ? [['ZONE', user.zone.name]]
-    : form.kind === 'WASH'
-      ? [['DORM', user.dorm.name]]
-      : [['ZONE', user.zone.name], ['DORM', user.dorm.name]]
+  const scopes = form.kind === 'WASH'
+    ? [['DORM', `${user.dorm.name}만`]]
+    : [['ZONE', `${user.zone.name} 전체`], ['DORM', `${user.dorm.name}만`]]
   const scope = scopes.some(([key]) => key === form.scope) ? form.scope : scopes[0][0]
 
   const submit = async (e) => {
     e.preventDefault()
     const found = {}
-    const deadline = new Date(form.deadline).getTime()
+    const deadline = deadlineFrom(Date.now())
     if (!(deadline > Date.now())) found.deadline = '지금보다 늦은 시간으로 정해 주세요.'
     else if (deadline > Date.now() + LIMIT_HOURS[form.kind] * HOUR) found.deadline = `지금부터 ${LIMIT_HOURS[form.kind] / 24}일 안으로 정해 주세요.`
     if (single && !safeUrl(form.link)) found.link = 'https://로 시작하는 상품 링크를 넣어 주세요.'
@@ -78,7 +79,7 @@ export default function NewPot() {
       <h1>팟 만들기</h1>
       <div className="kinds" role="group" aria-label="팟 종류">
         {Object.entries(KINDS).map(([kind, name]) => (
-          <button key={kind} type="button" aria-pressed={form.kind === kind} onClick={() => update({ kind, deadline: defaultDeadline(kind) })}>
+          <button key={kind} type="button" aria-pressed={form.kind === kind} onClick={() => update({ kind, deadline: null })}>
             <KindIcon kind={kind} />{name}
           </button>
         ))}
@@ -115,18 +116,33 @@ export default function NewPot() {
           hint={buy ? '총대도 상품을 담으면 인원에 포함돼요.' : '총대도 인원에 포함돼요.'} />
       )}
       {buy && <Field label="입금받을 계좌" required maxLength="60" autoComplete="off" placeholder="은행 이름과 계좌번호" hint="참여한 사람에게만 보여요." {...bind('bankAccount')} />}
-      {daiso && <p className="sub">마감 때 {won(FREE_SHIPPING)}이 안 되면 배송비 {won(SHIPPING_FEE)}을 나누거나 총대가 낼 수 있고, 공구를 무산할 수도 있어요.</p>}
+      {daiso && <p className="sub">마감 때 {won(FREE_SHIPPING)}이 안 되면 배송비 {won(SHIPPING_FEE)}을 나누거나 총대가 낼 수 있고, 모집 기간을 연장할 수도 있어요.</p>}
       <div className="two">
         <Field as="select" label="모집 범위" value={scope} onChange={(e) => update({ scope: e.target.value })}>
           {scopes.map(([key, name]) => <option key={key} value={key}>{name}</option>)}
         </Field>
         <Field label="만날 장소" required maxLength="40" placeholder={`${user.dorm.name} 1층 로비`} {...bind('place')} />
       </div>
-      <Field label="모집 마감" type="datetime-local" required hint={`최대 ${LIMIT_HOURS[form.kind] / 24}일까지 정할 수 있어요. 마감되거나 자리가 다 차면 ${WAIT_HOURS[form.kind]}시간 안에 ${form.kind === 'BUY' ? '주문할지 정해' : '팟을 시작해'} 주세요.`} {...bind('deadline')} />
+      <div className="stack tight">
+        <Field label="모집 마감" type="datetime-local" required value={form.deadline ?? toInputTime(new Date(deadlineFrom(now)))} error={errors.deadline} onChange={(e) => update({ deadline: e.target.value })}
+          hint={`처음에는 최대 ${LIMIT_HOURS[form.kind] / 24}일까지 정할 수 있고, 마감된 뒤에 연장하면 모두 합쳐 ${TOTAL_HOURS[form.kind] / 24}일까지 모집할 수 있어요. 마감되거나 자리가 다 차면 ${WAIT_HOURS[form.kind]}시간 안에 ${form.kind === 'BUY' ? '주문할지 정해' : '팟을 시작해'} 주세요.`} />
+        <Until deadline={deadlineFrom(now)} now={now} limit={LIMIT_HOURS[form.kind]} />
+      </div>
       <Field as="textarea" label="설명" maxLength="300" {...bind('description')} />
       {errors.form && <p className="error" role="alert">{errors.form}</p>}
       <button className="go wide" disabled={busy || (buy && reading)}>팟 열기</button>
     </form>
+  )
+}
+
+// 고른 마감 시간이 지금부터 얼마 뒤인지 알려 줍니다.
+function Until({ deadline, now, limit }) {
+  const minutes = Math.ceil((deadline - now) / 60000)
+  if (Number.isNaN(minutes)) return null
+  return (
+    <p className="say" role="status">
+      {minutes <= 0 ? '이미 지난 시간이에요. 지금보다 늦은 시간으로 정해 주세요.' : <><b>{duration(minutes)} 뒤</b>에 마감이에요.{minutes > limit * 60 && ` 지금부터 ${limit / 24}일 안으로 정해 주세요.`}</>}
+    </p>
   )
 }
 

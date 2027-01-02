@@ -48,11 +48,13 @@ const post = (path, body) => request('POST', path, body)
 export const api = {
   // 회원
   sendEmailCode: (email) => post('/api/auth/email-code', { email }),
+  // { email, code, password, nickname, dormId, floor }
   signup: (form) => post('/api/auth/signup', form),
   login: (email, password) => post('/api/auth/login', { email, password }),
   logout: () => post('/api/auth/logout'),
   zones: async () => toZones(await get('/api/dorms')),
   me: () => get('/api/me'),
+  // { nickname, dormId, floor }. 닉네임과 기숙사는 바꾼 뒤 30일 동안 다시 바꿀 수 없습니다.
   updateMe: (form) => request('PATCH', '/api/me', form),
 
   // 팟과 참여
@@ -65,14 +67,16 @@ export const api = {
   stock: (pdNos) => post('/api/products/stock', { pdNos }), // 화면은 stock.js의 checkStock으로 부릅니다.
   join: (id, form) => post(`/api/pots/${id}/members`, form),
   leave: (id) => request('DELETE', `/api/pots/${id}/members/me`),
+  person: (id, userId) => get(`/api/pots/${id}/people/${userId}`), // 같은 팟 사람의 정보: { id, nickname, zone, dorm, floor, isHost }
   reportPayment: (id, target) => post(`/api/pots/${id}/members/me/payment`, { target }),
 
   // 총대
   confirmPayment: (id, memberId, target) => post(`/api/pots/${id}/members/${memberId}/confirm`, { target }),
   close: (id) => post(`/api/pots/${id}/close`),
   soldOut: (id, form) => post(`/api/pots/${id}/sold-out`, form), // 품절 상품을 빼고 다시 모집: { items: [{ pdNo, left }] }
-  // 3만 원이 안 될 때 총대의 결정: { decision: 'split', splitDeadline }, { decision: 'host' }(총대가 냄), { decision: 'cancel' }
+  // 3만 원이 안 될 때 총대의 결정: { decision: 'split', splitDeadline }, { decision: 'host' }(총대가 냄)
   shortfall: (id, form) => post(`/api/pots/${id}/shortfall`, form),
+  extend: (id, hours) => post(`/api/pots/${id}/extend`, { hours }), // 모집 기간을 hours시간 연장
   splitConsent: (id, agree) => post(`/api/pots/${id}/split-consent`, { agree }), // 참여자의 배송비 나누기 대답
   shipping: (id, form) => post(`/api/pots/${id}/shipping`, form), // 송장 입력과 수정: { courier, trackingNo }
   track: (id) => post(`/api/pots/${id}/track`), // 배송 상태 확인. 참여자도 부릅니다.

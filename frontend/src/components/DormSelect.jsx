@@ -1,12 +1,15 @@
 import { api } from '../api'
+import { MAX_FLOOR, PROFILE_LOCK_DAYS } from '../config'
 import { useLoad } from '../hooks'
 import { Field } from './ui'
 
-export default function DormSelect({ value, onChange }) {
+export const LOCK_HINT = `한 번 바꾸면 ${PROFILE_LOCK_DAYS}일 동안 다시 바꿀 수 없어요.`
+
+export default function DormSelect({ value, onChange, hint, disabled }) {
   const { data: zones, error } = useLoad(api.zones, [])
   return (
-    <Field as="select" label="권역과 기숙사" required value={value} onChange={(e) => onChange(e.target.value)} error={error?.message}
-      hint="목록에서 내가 참여할 수 있는 팟부터 보여 드려요. 내 정보에서 바꿀 수 있어요.">
+    <Field as="select" label="권역과 기숙사" required disabled={disabled} value={value} onChange={(e) => onChange(e.target.value)} error={error?.message}
+      hint={hint}>
       <option value="">골라 주세요</option>
       {zones?.map((zone) => (
         <optgroup key={zone.id} label={zone.name}>
@@ -14,5 +17,13 @@ export default function DormSelect({ value, onChange }) {
         </optgroup>
       ))}
     </Field>
+  )
+}
+
+// 기숙사 안에서 사는 층입니다.
+export function FloorField({ value, onChange }) {
+  return (
+    <Field label="층" type="number" inputMode="numeric" required min="1" max={MAX_FLOOR} placeholder="예: 3" value={value} onChange={(e) => onChange(e.target.value)}
+      hint="같은 팟의 총대와 팟원에게 닉네임, 기숙사, 층이 보여요." />
   )
 }

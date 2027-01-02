@@ -48,6 +48,16 @@ export function useAction(after) {
   return { busy, run }
 }
 
+// 지금 시각(밀리초). every 밀리초마다 새로 그립니다.
+export function useNow(every = 5000) {
+  const [now, setNow] = useState(() => Date.now())
+  useEffect(() => {
+    const timer = setInterval(() => setNow(Date.now()), every)
+    return () => clearInterval(timer)
+  }, [every])
+  return now
+}
+
 // PC처럼 넓은 화면인지. styles.css에서 휴대폰 탭이 나오는 너비와 같아야 합니다.
 const wideScreen = window.matchMedia('(min-width: 721px)')
 const watchWidth = (listener) => {

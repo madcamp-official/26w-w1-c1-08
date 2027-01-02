@@ -9,8 +9,13 @@ export const EMAIL_DOMAIN = 'kaist.ac.kr' // 이 메일 주소만 가입할 수 
 export const VERIFY_EMAIL = false // 메일로 인증번호를 보내게 되면 true로 바꿉니다. 지금은 주소 모양만 확인합니다.
 export const HOLD_MINUTES = 5 // 공동구매에 참여한 뒤 입금할 때까지 자리를 맡아 두는 시간
 
+export const PROFILE_LOCK_DAYS = 30 // 닉네임이나 기숙사를 바꾸면 이 기간 동안 다시 바꿀 수 없습니다.
+export const MAX_FLOOR = 30 // 적을 수 있는 가장 높은 층
+
 export const KINDS = { BUY: '공동구매', FOOD: '배달 음식', WASH: '세탁·건조', ETC: '기타' }
-export const LIMIT_HOURS = { BUY: 168, FOOD: 24, WASH: 24, ETC: 24 } // 최대 모집 시간. 공동구매는 7일, 나머지는 하루
+export const LIMIT_HOURS = { BUY: 168, FOOD: 24, WASH: 24, ETC: 24 } // 팟을 만들 때 고를 수 있는 최대 모집 시간. 공동구매는 7일, 나머지는 하루
+export const TOTAL_HOURS = { BUY: 192, FOOD: 24, WASH: 24, ETC: 24 } // 연장까지 더한 최대 모집 시간. 공동구매는 8일, 나머지는 하루
+export const DEFAULT_HOURS = { BUY: 72, FOOD: 12, WASH: 12, ETC: 12 } // 팟을 만들 때 미리 채워 두는 모집 시간
 export const WAIT_HOURS = { BUY: 24, FOOD: 1, WASH: 1, ETC: 1 } // 모집이 끝난 뒤(마감) 총대의 응답을 기다리는 시간
 export const REOPEN_HOURS = 24 // 품절 상품을 빼고 다시 모집할 때 적어도 이만큼은 더 모집합니다.
 export const CATEGORIES = ['생활용품', '식품·음료', '세제·위생', '전자·문구', '기타']
@@ -36,7 +41,7 @@ export const STAGES = {
   OTHER: [['RECRUITING', '모집'], ['ONGOING', '진행'], ['DONE', '완료']],
 }
 // 목록에서 고르는 상태와, 그 안에 들어가는 팟의 단계
-// DECIDING: 모집이 끝나 총대의 응답을 기다리는 중, REFUNDING: 팟이 무산돼 환불하는 중. 둘 다 화면에는 '마감'으로 보입니다.
+// DECIDING: 모집이 끝나 총대의 응답을 기다리는 중, REFUNDING: 팟을 취소하려고 환불하는 중. 둘 다 화면에는 '마감'으로 보입니다.
 export const STATUSES = {
   RECRUITING: { name: '모집 중', stages: ['RECRUITING'] },
   CLOSED: { name: '마감', stages: ['DECIDING', 'ORDERING', 'SHIPPING', 'ONGOING', 'REFUNDING'] },

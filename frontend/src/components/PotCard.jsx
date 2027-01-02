@@ -36,14 +36,16 @@ export function Progress({ pot }) {
 }
 
 export default function PotCard({ pot }) {
+  const host = `총대 ${pot.host.nickname}${pot.isHost ? ' (나)' : pot.me && !pot.me.left ? ' · 참여 중' : ''}`
   return (
     <Link className="card" to={`/pots/${pot.id}`}>
-      <span className="row"><span className="mark">{pot.photos?.length > 0 && <img src={pot.photos[0]} alt="" loading="lazy" />}<KindIcon kind={pot.kind} /></span><StageTag pot={pot} /></span>
+      <span className="mark">{pot.photos?.length > 0 && <img src={pot.photos[0]} alt="" loading="lazy" />}<KindIcon kind={pot.kind} /></span>
+      <StageTag pot={pot} />
       <h3>{pot.title}</h3>
-      <small>{scopeName(pot)} · {pot.place}</small>
-      <Progress pot={pot} />
-      {pot.buyType === 'DAISO' && <small><Seats pot={pot} /></small>}
-      <small>총대 {pot.host.nickname}{pot.isHost ? ' (나)' : pot.me && !pot.me.left ? ' · 참여 중' : ''}</small>
+      <small className="where">{scopeName(pot)} · {pot.place}</small>
+      <small className="line">{scopeName(pot)} · {host} · {pot.place}</small>{/* 휴대폰에서는 두 줄을 한 줄로 합칩니다. */}
+      <div className="sum"><Progress pot={pot} />{pot.buyType === 'DAISO' && <small><Seats pot={pot} /></small>}</div>
+      <small className="who">{host}</small>
       {pot.stage === 'RECRUITING' && pot.inScope === false && !pot.isHost && !(pot.me && !pot.me.left) && <small className="cant">{scopeName(pot)}만 참여할 수 있어요</small>}
     </Link>
   )
