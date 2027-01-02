@@ -9,8 +9,8 @@ export async function findUser(id) {
             z.id AS "zoneId", z.name AS "zoneName",
             s.id AS "schoolId", s.name AS "schoolName"
      FROM users u
-     JOIN dorms d ON d.id = u.dorm_id
-     JOIN zones z ON z.id = d.zone_id
+     JOIN zones z ON z.id = u.zone_id
+     LEFT JOIN dorms d ON d.id = u.dorm_id
      JOIN schools s ON s.id = z.school_id
      WHERE u.id = $1`,
     [id],

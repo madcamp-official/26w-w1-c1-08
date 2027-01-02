@@ -9,8 +9,8 @@ router.get('/:id', requireAuth, async (req, res) => {
   const { rows } = await pool.query(
     `SELECT z.name AS "zoneName", d.name AS "dormName", u.floor
      FROM users u
-     JOIN dorms d ON d.id = u.dorm_id
-     JOIN zones z ON z.id = d.zone_id
+     JOIN zones z ON z.id = u.zone_id
+     LEFT JOIN dorms d ON d.id = u.dorm_id
      WHERE u.id::text = $1 AND z.school_id = $2`,
     [req.params.id, req.user.schoolId],
   )
