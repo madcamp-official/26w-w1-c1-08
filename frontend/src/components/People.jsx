@@ -10,7 +10,7 @@ export default function People({ pot }) {
   const { user } = useAuth()
   const [picked, setPicked] = useState(null)
   const [last, setLast] = useState(null) // 접히는 동안에도 내용이 보이게 마지막에 고른 사람을 기억합니다.
-  const people = [pot.host, ...pot.members.map((m) => m.user).filter((u) => u.id !== pot.host.id)]
+  const people = [pot.host, ...pot.members.filter((m) => !m.status || m.status === 'confirmed').map((m) => m.user).filter((u) => u.id !== pot.host.id)]
   const shown = people.find((p) => p.id === last)
   const open = Boolean(shown) && picked === last
   const pick = (id) => {
@@ -38,7 +38,7 @@ export default function People({ pot }) {
 // 팟에 참여하지 않았어도 볼 수 있지만, 로그인은 해야 합니다.
 function PersonCard({ pot, person, user }) {
   const mine = person.id === user?.id
-  const { data, error } = useLoad(() => (user ? api.person(pot.id, person.id) : Promise.resolve(null)), [pot.id, person.id])
+  const { data, error } = useLoad(() => (user ? api.person(person.id) : Promise.resolve(null)), [pot.id, person.id])
   return (
     <section className="person" aria-label={`${person.nickname} 님의 정보`}>
       <Building floor={data?.floor} />
@@ -46,8 +46,8 @@ function PersonCard({ pot, person, user }) {
         <h3>{person.nickname}{mine && ' (나)'}</h3>
         {data && (
           <>
-            <p>{data.zone.name} · {data.dorm.name}</p>
-            <p>{data.floor ? <b className="big">{data.floor}층</b> : <small>아직 층을 적지 않았어요.</small>}</p>
+            <p>{data.zoneName} · {data.dormName ?? '자취'}</p>
+            {data.dormName && <p>{data.floor ? <b className="big">{data.floor}층</b> : <small>아직 층을 적지 않았어요.</small>}</p>}
             {mine && <Link to="/me">내 정보 고치기</Link>}
           </>
         )}

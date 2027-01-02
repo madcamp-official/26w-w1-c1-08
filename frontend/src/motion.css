@@ -1,0 +1,68 @@
+/* 화면 전환과 움직임. 빠르기는 아래 세 값으로 한꺼번에 바꿀 수 있습니다.
+   컴퓨터나 휴대폰에서 '동작 줄이기'를 켠 사람에게는 이 파일의 움직임이 나오지 않습니다. */
+:root{--fast:.15s;--normal:.28s;--ease:cubic-bezier(.2,.8,.2,1)}
+
+#root{overflow-x:clip} /* 오른쪽에서 들어오는 동안 화면이 옆으로 밀리지 않게 합니다. */
+
+@media(prefers-reduced-motion:no-preference){
+/* 화면과 탭이 바뀔 때, 새 칸이 생길 때. 방향(--x, --y)은 motion.js가 정합니다.
+   아래쪽 탭(.tabbar)은 늘 제자리에 있어야 하므로, 탭을 감싼 칸이 아니라 그 안의 칸을 하나씩 움직입니다. */
+main>:not(.main,.grid),main>.main>:not(.tabbar,.side,.part),main>.main>.part>*,.side>:not(.part),.side>.part>*{animation:enter var(--normal) var(--ease) backwards}
+@keyframes enter{from{opacity:0;translate:var(--x,0) var(--y,10px)}}
+
+/* 팟 목록: 카드가 차례로 떠오릅니다. */
+.card{animation:enter .34s var(--ease) calc(min(var(--i,0),8)*35ms) backwards}
+
+/* 로고: 처음 열 때와 마우스를 올릴 때 글자가 차례로 뛰고 창문에 불이 켜집니다. */
+.logo span{animation:jump .5s calc(var(--i)*60ms) var(--ease)}
+.logo:hover span{animation-name:jump-again}
+.logo:hover rect{animation:blink .9s calc(var(--i)*120ms) infinite alternate}
+@keyframes jump{40%{translate:0 -6px;rotate:-5deg}70%{translate:0 1px}}
+@keyframes jump-again{40%{translate:0 -6px;rotate:5deg}70%{translate:0 1px}}
+@keyframes blink{50%,to{fill:var(--roof)}}
+
+/* 기숙사 그림: 창문마다 불이 켜지고, 건물에 마우스를 올리면 사람들이 뜁니다. */
+.window>rect{transition:fill .25s}
+.lit>rect{animation:light .5s calc(var(--i)*60ms) backwards}
+.lit .who{animation:peek .45s calc(.15s + var(--i)*60ms) var(--ease) backwards}
+@media(hover:hover){.hero>svg:hover .who{animation:hop .36s calc(var(--i)*40ms) ease-out infinite alternate}}
+.moon{transform-box:fill-box;transform-origin:center;transition:scale var(--normal) var(--ease)}
+.moon:hover{scale:1.2}
+@keyframes light{from{fill:var(--dark-window)}}
+@keyframes peek{from{translate:0 20px}}
+@keyframes hop{to{translate:0 -6px}}
+
+/* 누르거나 고를 때 */
+button,.btn,.card,.notes a,input,select,textarea{transition:background-color var(--fast),border-color var(--fast),color var(--fast),opacity var(--fast),outline-color var(--fast),scale var(--fast),translate var(--fast),box-shadow var(--fast)}
+:is(button,.btn):active:not(:disabled){scale:.96}
+:is(.card,.notes a):active{scale:.985}
+.steps li{transition:border-color .5s,color .5s}
+@media(hover:hover){.card:hover{translate:0 -3px;box-shadow:0 8px 20px -12px rgb(0 0 0/.35)}}
+
+/* 모인 금액과 인원 막대 */
+.bar i{transition:width .6s var(--ease);animation:grow .7s var(--ease) backwards}
+@keyframes grow{from{width:0}}
+
+/* 휴대폰 아래쪽 탭의 표시 막대 */
+.tabbar::before{transition:translate var(--normal) var(--ease)}
+
+/* 펼치는 칸. 아직 지원하지 않는 브라우저에서는 바로 펼쳐집니다. */
+:root{interpolate-size:allow-keywords}
+@supports(interpolate-size:allow-keywords){
+details::details-content{height:0;opacity:0;overflow:clip;overflow-clip-margin:6px;transition:height var(--normal) var(--ease),opacity var(--normal),content-visibility var(--normal) allow-discrete}
+details[open]::details-content{height:auto;opacity:1}
+}
+summary::before{transition:rotate var(--normal) var(--ease)}
+
+/* 알림, 사진, 대화 */
+.toast:not(:empty){animation:pop var(--normal) var(--ease)}
+.count,.photo:not(.add){animation:pop var(--normal) var(--ease) backwards}
+@keyframes pop{from{opacity:0;scale:.8;translate:0 var(--pop-y,0)}}
+.toast{--pop-y:16px}
+.talks>div{transition:opacity var(--normal)}
+.talk .say{animation:enter var(--normal) var(--ease) backwards}
+
+/* 테마 색을 바꿀 때 (theme.js) */
+::view-transition{pointer-events:none}
+::view-transition-group(root){animation-duration:var(--normal)}
+}

@@ -1,10 +1,11 @@
 import { Link, useParams } from 'react-router'
 import { api } from '../api'
 import { useAuth } from '../auth'
-import { KINDS, SHIPPING_FEE, stagesOf } from '../config'
+import { KINDS, REAL_POT, SHIPPING_FEE, stagesOf } from '../config'
 import { dateTime, shopName, won } from '../format'
 import { useLoad, useWide } from '../hooks'
 import HostPanel from '../components/HostPanel'
+import ManagePanel from '../components/ManagePanel'
 import JoinPanel from '../components/JoinPanel'
 import { KindIcon } from '../components/KindIcon'
 import MyPanel from '../components/MyPanel'
@@ -12,6 +13,7 @@ import Notice, { noticeOf } from '../components/Notice'
 import Parcel from '../components/Parcel'
 import { Gallery } from '../components/Photos'
 import People from '../components/People'
+import RealMine from '../components/RealMine'
 import PotTabs, { usePotTab } from '../components/PotTabs'
 import { Progress, scopeName, Seats, StageTag } from '../components/PotCard'
 import TalkPanel from '../components/TalkPanel'
@@ -35,16 +37,18 @@ export default function PotDetail() {
   return (
     <div className="main cols" data-tab={tab}>
       {tab !== 'info' && <p className="pot-mini"><b>{pot.title}</b><StageTag pot={pot} /></p>}
-      <PotInfo pot={pot} onJoin={!pot.me && pot.stage === 'RECRUITING' && !pot.isFull && !blocked ? () => open(daisoHost ? 'work' : 'mine') : null}>{!wide && <Notice notice={notice} />}</PotInfo>
+      <PotInfo pot={pot} onJoin={(!pot.me || pot.me.status === 'rejected' || (daisoHost && !pot.me.items.length)) && pot.stage === 'RECRUITING' && !pot.isFull && !blocked ? () => open(daisoHost ? 'work' : 'mine') : null}>{!wide && <Notice notice={notice} />}</PotInfo>
       <div className="stack side">
         {wide && <Notice notice={notice} />}
-        {pot.isHost && <HostPanel key={`host-${key}`} pot={pot} reload={reload} />}
+        {REAL_POT && pot.isHost && <ManagePanel key={`manage-${key}`} pot={pot} reload={reload} />}
+        {!REAL_POT && pot.isHost && <HostPanel key={`host-${key}`} pot={pot} reload={reload} />}
         {pot.kind === 'BUY' && pot.stage === 'SHIPPING' && (pot.isHost || (pot.me && !pot.me.left)) && <div data-in={pot.isHost ? 'work' : 'mine'}><Parcel key={`parcel-${key}`} pot={pot} reload={reload} /></div>}
-        <div className="part" data-in="mine">
+        {REAL_POT && !pot.isHost && <div className="part" data-in="mine"><RealMine key={`mine-${key}`} pot={pot} blocked={blocked} reload={reload} /></div>}
+        {!REAL_POT && <div className="part" data-in="mine">
           {pot.kind === 'BUY' && !pot.isHost && pot.me && !pot.me.left && <MyReceipt key={`receipt-${key}`} pot={pot} reload={reload} />}
           {pot.me && !daisoHost && <MyPanel pot={pot} reload={reload} />}
           {(!pot.me || pot.me.left) && !blocked && !daisoHost && <JoinPanel key={`join-${key}`} pot={pot} reload={reload} />}
-        </div>
+        </div>}
       </div>
       <div className="stack talk" data-in="talk"><TalkPanel key={`talk-${key}`} pot={pot} /></div>
       <PotTabs tabs={tabs} tab={tab} open={open} />
@@ -77,12 +81,13 @@ function PotInfo({ pot, onJoin, children }) {
       <dl>
         <dt>총대</dt><dd>{pot.host.nickname}</dd>
         <dt>모집 범위</dt><dd>{scopeName(pot)}</dd>
-        <dt>만날 장소</dt><dd>{pot.place}</dd>
+        <dt>만날 장소</dt><dd>{pot.place ?? '아직 정하지 않았어요'}</dd>
         <dt>모집 마감</dt><dd>{dateTime(pot.deadlineAt)}</dd>
         {pot.buyType === 'SINGLE' ? (
           <>
             <dt>전체 금액</dt><dd>{won(pot.itemPrice + pot.shippingFee)} <small>상품 {won(pot.itemPrice)}, 배송비 {pot.shippingFee ? won(pot.shippingFee) : '없음'}</small></dd>
-            <dt>품목</dt><dd>{pot.category}</dd>
+            {pot.category && <><dt>품목</dt><dd>{pot.category}</dd></>}
+            {REAL_POT && pot.perUserLimit && <><dt>한 사람당</dt><dd>{pot.perUserLimit}개까지</dd></>}
             <dt>상품</dt><dd><a href={pot.link} target="_blank" rel="noopener noreferrer">{shopName(pot.link)}에서 보기</a></dd>
           </>
         ) : (

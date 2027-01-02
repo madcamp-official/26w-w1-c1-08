@@ -1,5 +1,6 @@
 import { useLayoutEffect, useRef } from 'react'
 import { useSearchParams } from 'react-router'
+import { REAL_POT } from '../config'
 
 const ICONS = {
   info: 'M12 11v6M12 7.5v.01M12 3a9 9 0 1 0 0 18 9 9 0 0 0 0-18Z',
@@ -17,6 +18,7 @@ function tabsOf(pot, blocked) {
   const { isHost, me, stage } = pot
   const buy = pot.kind === 'BUY'
   const over = ['REFUNDING', 'CANCELED'].includes(stage)
+  if (REAL_POT) return realTabs(pot, blocked, buy, over)
   const reported = pot.members.filter((m) => m.paymentStatus === 'REPORTED' || m.shippingStatus === 'REPORTED').length
   const problems = pot.members.filter((m) => m.receipt === 'PROBLEM').length // 총대에게만 보이는 값입니다.
   const mustAnswer = me && !me.left && !isHost && stage === 'SHIPPING' && pot.receiveUntil && !me.receipt
@@ -26,6 +28,19 @@ function tabsOf(pot, blocked) {
     isHost && !over && { key: 'work', name: '진행', badge: stage === 'DECIDING' ? '!' : stage === 'SHIPPING' && problems },
     isHost && buy && stage !== 'DONE' && { key: 'pay', name: over ? '환불' : '입금', badge: !over && reported },
     !(isHost && pot.buyType === 'DAISO') && (me || (stage === 'RECRUITING' && !blocked)) && { key: 'mine', name: isHost && buy ? '내 몫' : me ? '내 참여' : '참여하기', badge: (mustPay || mustAnswer) && '!' },
+    { key: 'talk', name: '대화' },
+  ].filter(Boolean)
+}
+
+// 진짜 백엔드를 쓸 때의 탭입니다.
+function realTabs({ isHost, me, stage, members, receiveUntil }, blocked, buy, over) {
+  const mustPay = me && !me.left && !over && (me.status === 'holding' || me.splitConsent === 'PENDING' || me.shippingStatus === 'UNPAID')
+  const count = (status) => members.filter((m) => m.status === status).length
+  return [
+    { key: 'info', name: '정보' },
+    isHost && !over && { key: 'work', name: '진행', badge: stage === 'DECIDING' ? '!' : stage === 'SHIPPING' ? members.filter((m) => m.receipt === 'PROBLEM').length : count('requested') },
+    isHost && buy && stage !== 'DONE' && { key: 'pay', name: over ? '환불' : '입금', badge: !over && count('paid') + members.filter((m) => m.shippingStatus === 'REPORTED').length },
+    !isHost && (me || (stage === 'RECRUITING' && !blocked)) && { key: 'mine', name: me && over && buy ? '환불' : me ? '내 참여' : '참여하기', badge: (mustPay || (me?.status === 'confirmed' && stage === 'SHIPPING' && receiveUntil && !me.receipt)) && '!' },
     { key: 'talk', name: '대화' },
   ].filter(Boolean)
 }
@@ -58,8 +73,9 @@ export function usePotTab(pot, blocked) {
 }
 
 export default function PotTabs({ tabs, tab, open, label = '팟 화면' }) {
+  if (tabs.length < 2) return null
   return (
-    <nav className="tabbar" aria-label={label}>
+    <nav className="tabbar" aria-label={label} style={{ '--n': tabs.length, '--at': tabs.findIndex(({ key }) => key === tab) }}>
       {tabs.map(({ key, name, badge }) => (
         <button key={key} type="button" aria-current={tab === key ? 'page' : undefined} onClick={() => open(key)}>
           <svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d={ICONS[key]} /></svg>

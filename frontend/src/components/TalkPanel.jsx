@@ -4,6 +4,10 @@ import { useAuth } from '../auth'
 import { useAction } from '../hooks'
 
 const TABS = { public: '전체 대화', members: '팟원 대화' }
+const HINTS = {
+  public: '총대에게 궁금한 점을 남겨 보세요. 누구나 볼 수 있으니 계좌나 전화번호는 적지 마세요.',
+  members: '확정된 팟원끼리만 볼 수 있어요.',
+}
 
 // 전체 대화는 로그인한 누구나, 팟원 대화는 확정된 사람끼리만 봅니다.
 export default function TalkPanel({ pot }) {
@@ -18,11 +22,16 @@ export default function TalkPanel({ pot }) {
           {Object.entries(TABS).map(([key, name]) => <button key={key} type="button" aria-pressed={tab === key} onClick={() => setPicked(key)}>{name}</button>)}
         </div>
       ) : <h2>{TABS.public}</h2>}
-      <p className="sub">{tab === 'members'
-        ? '확정된 팟원끼리만 볼 수 있어요.'
-        : '총대에게 궁금한 점을 남겨 보세요. 누구나 볼 수 있으니 계좌나 전화번호는 적지 마세요.'}</p>
-      {user ? <Talk key={tab} potId={pot.id} visibility={tab} /> : <p className="sub">로그인하면 참여하지 않아도 대화를 보고 물어볼 수 있어요.</p>}
-      {pot.me && !inside && !pot.me.left && <small>입금이 확인되면 팟원 대화도 열려요.</small>}
+      {/* 두 대화를 같은 자리에 겹쳐 두고 하나만 보여 줍니다. 높이가 그대로라 바꿔 볼 때 화면이 움직이지 않고, 쓰던 글도 남습니다. */}
+      <div className="talks">
+        {Object.keys(TABS).filter((key) => inside || key === 'public').map((key) => (
+          <div key={key} data-on={tab === key}>
+            <p className="sub">{HINTS[key]}</p>
+            {user ? <Talk potId={pot.id} visibility={key} active={tab === key} /> : <p className="sub">로그인하면 참여하지 않아도 대화를 보고 물어볼 수 있어요.</p>}
+          </div>
+        ))}
+      </div>
+      {pot.me && !inside && !pot.me.left && <small>{pot.kind === 'BUY' ? '입금이 확인되면' : '참여가 확정되면'} 팟원 대화도 열려요.</small>}
     </section>
   )
 }
@@ -44,8 +53,8 @@ function SendForm({ label, button = '보내기', onSend, autoFocus }) {
   )
 }
 
-// 마지막으로 받은 글 뒤의 새 글만 5초마다 요청합니다. 답글은 전체 대화에서만 씁니다.
-function Talk({ potId, visibility }) {
+// 마지막으로 받은 글 뒤의 새 글만 5초마다 요청합니다. 가려진 대화(active가 false)는 처음 한 번만 읽어 둡니다. 답글은 전체 대화에서만 씁니다.
+function Talk({ potId, visibility, active }) {
   const [comments, setComments] = useState(null)
   const [error, setError] = useState('')
   const [replyTo, setReplyTo] = useState(null)
@@ -62,9 +71,10 @@ function Talk({ potId, visibility }) {
   }, [potId, visibility])
   useEffect(() => {
     load()
+    if (!active) return
     const timer = setInterval(() => { if (!document.hidden) load() }, 5000)
     return () => clearInterval(timer)
-  }, [load])
+  }, [load, active])
 
   const send = async (body, parentId) => {
     await api.comment(potId, { visibility, body, parentId })

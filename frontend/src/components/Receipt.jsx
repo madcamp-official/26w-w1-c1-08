@@ -16,7 +16,7 @@ export function MyReceipt({ pot, reload }) {
     return (
       <section className="box soft" aria-label="수령 확인">
         <h2>{receipt === 'AUTO' ? '받은 것으로 처리됐어요' : '물건을 받았어요'}</h2>
-        <p>{pot.stage === 'DONE' ? (receipt === 'AUTO' ? '시간 안에 답하지 않아 자동으로 처리됐어요. 문제가 있으면 팟원 대화에 남겨 주세요.' : '모두 받아서 팟이 끝났어요.') : '다른 팟원도 모두 받으면 팟이 끝나요.'}</p>
+        <p>{pot.stage === 'DONE' ? (receipt === 'AUTO' ? `시간 안에 답하지 않아 자동으로 처리됐어요. 문제가 있으면 팟원 대화에 남겨 주세요.` : '모두 받아서 팟이 끝났어요.') : '다른 팟원도 모두 받으면 팟이 끝나요.'}</p>
       </section>
     )
   }

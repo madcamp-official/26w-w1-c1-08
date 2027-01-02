@@ -3,6 +3,7 @@ import { BrowserRouter, MemoryRouter } from 'react-router'
 import App from './App'
 import { applyTheme, savedTheme } from './theme'
 import './styles.css'
+import './motion.css'
 
 applyTheme(savedTheme()) // 화면을 그리기 전에 색부터 정해 깜빡이지 않게 합니다.
 

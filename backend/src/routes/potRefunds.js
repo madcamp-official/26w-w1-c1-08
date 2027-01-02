@@ -45,6 +45,25 @@ router.post('/:id/refunds/:refundId/sent', requireAuth, loadPot, async (req, res
   res.json({ refunds: await refundsFor(req) })
 })
 
+// 환불받을 사람이 아직 못 받았다고 알리기. 환불하기 전으로 되돌려서 총대가 다시 확인하게 하기
+// sent_at은 남겨서, 환불 완료를 눌렀다가 돌아온 환불인지 알 수 있게 하기
+router.post('/:id/refunds/:refundId/missing', requireAuth, loadPot, async (req, res) => {
+  const refundId = Number(req.params.refundId)
+  const error = await withPotLock(req.pot.id, async (client, pot) => {
+    const refund = (await findRefunds(pot.id, client))
+      .find((r) => r.id === refundId && r.userId === req.user.id)
+    if (!refund) return ['NO_REFUND', '받을 환불을 찾을 수 없어요.']
+    if (refund.status === 'pending') return ['WRONG_STATUS', '총대가 아직 환불하지 않았어요.']
+    if (refund.status === 'received') return ['WRONG_STATUS', '이미 받았다고 확인한 환불이에요.']
+
+    await client.query(`UPDATE refunds SET status = 'pending' WHERE id = $1`, [refund.id])
+    return null
+  })
+  if (error) return fail(res, 409, ...error)
+
+  res.json({ refunds: await refundsFor(req) })
+})
+
 // 환불받을 사람이 환불 받았어요 누르기
 router.post('/:id/refunds/:refundId/received', requireAuth, loadPot, async (req, res) => {
   const refundId = Number(req.params.refundId)

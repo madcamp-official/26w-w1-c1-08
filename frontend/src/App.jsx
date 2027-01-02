@@ -1,9 +1,10 @@
-import { lazy, Suspense, useEffect } from 'react'
+import { lazy, Suspense } from 'react'
 import { Link, Navigate, Route, Routes, useLocation } from 'react-router'
-import { SERVICE_NAME } from './config'
+import { REAL_POT, SERVICE_NAME } from './config'
 import { AuthProvider, useAuth } from './auth'
 import { NotificationProvider, useNotifications } from './notifications'
 import { ToastProvider } from './toast'
+import { usePageMove } from './motion'
 import Home from './pages/Home'
 import Login from './pages/Login'
 import Signup from './pages/Signup'
@@ -17,20 +18,21 @@ import Notifications from './pages/Notifications'
 const TrialBar = import.meta.env.VITE_USE_MOCK === 'true' ? lazy(() => import('./mock/TrialBar')) : null
 
 export default function App() {
+  const main = usePageMove()
   return (
     <ToastProvider>
       <AuthProvider><NotificationProvider>
         {TrialBar && <Suspense fallback={null}><TrialBar /></Suspense>}
         <Header />
-        <main className="wrap">
+        <main className="wrap" ref={main}>
           <Routes>
             <Route path="/" element={<Home />} />
             <Route path="/login" element={<Login />} />
             <Route path="/signup" element={<Signup />} />
             <Route path="/pots/new" element={<NeedLogin><NewPot /></NeedLogin>} />
-            <Route path="/pots/:id" element={<PotDetail />} />
+            <Route path="/pots/:id" element={REAL_POT ? <NeedLogin><PotDetail /></NeedLogin> : <PotDetail />} />
             <Route path="/me" element={<NeedLogin><Me /></NeedLogin>} />
-            <Route path="/notifications" element={<NeedLogin><Notifications /></NeedLogin>} />
+            {!REAL_POT && <Route path="/notifications" element={<NeedLogin><Notifications /></NeedLogin>} />}
             <Route path="/settings" element={<Settings />} />
             <Route path="*" element={<NotFound />} />
           </Routes>
@@ -43,13 +45,19 @@ export default function App() {
 function Header() {
   const { user } = useAuth()
   const { pathname } = useLocation()
-  useEffect(() => { window.scrollTo(0, 0) }, [pathname])
   return (
     <header>
       <div className="wrap top">
-        <Link className="logo" to="/">{SERVICE_NAME}</Link>
+        <Link className="logo" to="/" aria-label={SERVICE_NAME}>
+          <svg viewBox="0 0 30 30" aria-hidden="true">
+            <path d="M5 9h20v19H5z" fill="var(--wall)" stroke="var(--edge)" strokeWidth="2" strokeLinejoin="round" />
+            <path d="M3 9 15 2l12 7z" fill="var(--roof)" stroke="var(--edge)" strokeWidth="2" strokeLinejoin="round" />
+            {[[9, 13], [17, 13], [17, 20], [9, 20]].map(([x, y], i) => <rect key={i} x={x} y={y} width="4" height="4" rx="1" fill="#ffe08a" style={{ '--i': i }} />)}
+          </svg>
+          {[...SERVICE_NAME].map((letter, i) => <span key={i} aria-hidden="true" style={{ '--i': i }}>{letter}</span>)}
+        </Link>
         <nav className="nav" aria-label="주요 메뉴">
-          {user && <Bell />}
+          {user && !REAL_POT && <Bell />}
           {user && <Link className="btn me" to="/me">{user.nickname}</Link>}
           {user === null && <Link className="btn" to={`/login?next=${encodeURIComponent(pathname)}`}>로그인</Link>}
           <Link className="btn icon" to="/settings" aria-label="설정" title="설정">
@@ -72,7 +80,7 @@ function Bell() {
       <svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
         <path d="M6 9a6 6 0 0 1 12 0c0 6 2 7 2 7H4s2-1 2-7M10 20a2 2 0 0 0 4 0" />
       </svg>
-      {unreadCount > 0 && <span className="count">{unreadCount > 99 ? '99+' : unreadCount}</span>}
+      {unreadCount > 0 && <span className="count" key={unreadCount}>{unreadCount > 99 ? '99+' : unreadCount}</span>}
     </Link>
   )
 }

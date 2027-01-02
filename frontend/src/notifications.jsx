@@ -1,6 +1,7 @@
 import { createContext, useContext, useEffect, useRef } from 'react'
 import { api } from './api'
 import { useAuth } from './auth'
+import { REAL_POT } from './config'
 import { useLoad } from './hooks'
 import { useToast } from './toast'
 
@@ -12,7 +13,7 @@ export function NotificationProvider({ children }) {
   const { user } = useAuth()
   const toast = useToast()
   const userId = user?.id
-  const { data, error, reload } = useLoad(async () => (userId ? { ...(await api.notifications()), userId } : null), [userId], 10000)
+  const { data, error, reload } = useLoad(async () => (userId && !REAL_POT ? { ...(await api.notifications()), userId } : null), [userId], 10000)
   const current = data?.userId === userId ? data : undefined // 사람이 바뀌면 앞사람의 알림을 감춥니다.
 
   const seen = useRef({})

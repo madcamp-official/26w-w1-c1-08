@@ -1,16 +1,17 @@
 // 자주 바꾸는 값은 여기에 모읍니다.
-export const SERVICE_NAME = '기숙사 팟' // 서비스 이름이 정해지면 여기와 index.html의 title을 바꿉니다.
+export const SERVICE_NAME = '모아방!' // 바꾸면 index.html의 title도 함께 바꿉니다.
 export const USE_MOCK = import.meta.env.VITE_USE_MOCK === 'true'
+export const REAL_ACCOUNT = !USE_MOCK || import.meta.env.VITE_ACCOUNT_API === 'true' // 가입, 로그인, 내 정보를 진짜 백엔드로 보냅니다.
+export const REAL_POT = !USE_MOCK // 팟을 진짜 백엔드에 저장합니다. 배송 상태 자동 확인과 알림은 백엔드에 생길 때까지 화면에서 숨깁니다.
 
 export const SAMPLE_CAPTURE = USE_MOCK && import.meta.env.VITE_CAPTURE_API !== 'true' // 캡처를 AI 대신 예시로 채움
 
-export const SCHOOL_NAME = '카이스트' // 기숙사 목록에서 고를 학교. 백엔드 DB의 학교 이름과 글자까지 같아야 합니다.
-export const EMAIL_DOMAIN = 'kaist.ac.kr' // 이 메일 주소만 가입할 수 있습니다.
-export const VERIFY_EMAIL = false // 메일로 인증번호를 보내게 되면 true로 바꿉니다. 지금은 주소 모양만 확인합니다.
 export const HOLD_MINUTES = 5 // 공동구매에 참여한 뒤 입금할 때까지 자리를 맡아 두는 시간
+export const RETRY_HOURS = 1 // 총대가 입금을 찾지 못했을 때, 참여자가 다시 알릴 때까지 자리를 맡아 두는 시간. 백엔드의 potMembers.js와 같아야 합니다.
 
 export const PROFILE_LOCK_DAYS = 30 // 닉네임이나 기숙사를 바꾸면 이 기간 동안 다시 바꿀 수 없습니다.
 export const MAX_FLOOR = 30 // 적을 수 있는 가장 높은 층
+export const MAX_NICKNAME = 30 // 닉네임 글자 수
 
 export const KINDS = { BUY: '공동구매', FOOD: '배달 음식', WASH: '세탁·건조', ETC: '기타' }
 export const LIMIT_HOURS = { BUY: 168, FOOD: 24, WASH: 24, ETC: 24 } // 팟을 만들 때 고를 수 있는 최대 모집 시간. 공동구매는 7일, 나머지는 하루
