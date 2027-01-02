@@ -25,8 +25,13 @@ CREATE TABLE public.users (
   email      VARCHAR(120) UNIQUE NOT NULL,
   nickname   VARCHAR(30)  UNIQUE NOT NULL,
   dorm_id    INT NOT NULL REFERENCES dorms(id),
+  floor      INT CHECK (floor BETWEEN 1 AND 30),
+  nickname_changed_at TIMESTAMPTZ,
+  dorm_changed_at     TIMESTAMPTZ,
   created_at TIMESTAMPTZ NOT NULL DEFAULT now()
 );
+
+
 ALTER TABLE public.users ENABLE ROW LEVEL SECURITY;
 
 CREATE FUNCTION public.check_signup_domain(event jsonb)

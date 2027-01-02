@@ -1,8 +1,8 @@
 import { Router } from 'express'
 import { pool } from '../db.js'
 import { createSupabase } from '../supabase.js'
-import { clearLoginCookies, fail, setLoginCookies } from '../utils.js'
 import { requireAuth } from '../middleware/requireAuth.js'
+import { clearLoginCookies, fail, isFloor, setLoginCookies } from '../utils.js'
 
 const router = Router()
 
@@ -87,6 +87,7 @@ router.post('/signup', async (req, res) => {
   const password = String(req.body?.password ?? '')
   const nickname = String(req.body?.nickname ?? '').trim()
   const dormId = Number(req.body?.dormId)
+  const floor = req.body?.floor
 
   if (password.length < 8 || password.length > 72) {
     return fail(res, 422, 'VALIDATION_ERROR', '비밀번호는 8~72자로 적어 주세요.')
@@ -110,6 +111,10 @@ router.post('/signup', async (req, res) => {
     return fail(res, 422, 'VALIDATION_ERROR', '우리 학교 기숙사를 골라 주세요.')
   }
 
+  if (!isFloor(floor)) {
+    return fail(res, 422, 'VALIDATION_ERROR', '층은 1~30 사이의 숫자로 적어 주세요.')
+  }
+
   // 4) 비밀번호는 Supabase에 저장
   const { error: passwordError } = await supabase.auth.updateUser({ password })
   if (passwordError?.code === 'weak_password') {
@@ -120,10 +125,10 @@ router.post('/signup', async (req, res) => {
   // 5) 닉네임과 기숙사는 우리 테이블에 저장
   try {
     const { rows } = await pool.query(
-      `INSERT INTO users (id, email, nickname, dorm_id)
-       VALUES ($1, $2, $3, $4)
-       RETURNING id, email, nickname, dorm_id AS "dormId"`,
-      [id, email, nickname, dormId],
+      `INSERT INTO users (id, email, nickname, dorm_id, floor)
+       VALUES ($1, $2, $3, $4, $5)
+       RETURNING id, email, nickname, dorm_id AS "dormId", floor`,
+      [id, email, nickname, dormId, floor],
     )
     res.status(201).json({ user: rows[0] })
   } catch (err) {
@@ -151,9 +156,10 @@ router.post('/login', async (req, res) => {
   if (error) throw error
 
   const { rows } = await pool.query(
-    'SELECT id, email, nickname, dorm_id AS "dormId" FROM users WHERE id = $1',
+    'SELECT id, email, nickname, dorm_id AS "dormId", floor FROM users WHERE id = $1',
     [data.user.id],
   )
+  
   if (rows.length === 0) {
     return fail(res, 403, 'FORBIDDEN', '가입을 먼저 마쳐 주세요.')
   }
