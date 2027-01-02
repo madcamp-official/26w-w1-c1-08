@@ -1,11 +1,13 @@
 import { Router } from 'express'
 import { checkAccount, readAccount } from '../accounts.js'
+import { checkItems, readItems, saveItems } from '../daiso.js'
 import { findMember, findMembers } from '../members.js'
 import { loadPot } from '../middleware/loadPot.js'
 import { requireAuth } from '../middleware/requireAuth.js'
 import { text } from '../potInput.js'
 import { withPotLock } from '../potLock.js'
 import { hasRoom, isBuy, isOpen, isOver } from '../potRules.js'
+import { findPot } from '../pots.js'
 import { addRefund, hasOpenRefund } from '../refunds.js'
 import { fail } from '../utils.js'
 
@@ -20,6 +22,13 @@ router.post('/:id/join', requireAuth, loadPot, async (req, res) => {
       return fail(res, 422, 'VALIDATION_ERROR', `수량은 1~${max}개로 적어 주세요.`)
     }
   }
+
+  // 다이소는 담은 상품 받기
+  const items = req.pot.category === 'daiso' ? readItems(req.body?.items) : []
+  const itemMessage = req.pot.category === 'daiso' && items?.length === 0
+    ? '상품을 하나 이상 담아 주세요.'
+    : checkItems(items)
+  if (itemMessage) return fail(res, 422, 'VALIDATION_ERROR', itemMessage)
 
   // 공동구매는 환불받을 계좌도 받기
   const refund = isBuy(req.pot) ? readAccount(req.body?.refundAccount) : null
@@ -37,7 +46,7 @@ router.post('/:id/join', requireAuth, loadPot, async (req, res) => {
 
     // 공동구매는 5분 동안 자리를 맡고, 나머지는 총대의 허락을 기다리기
     // 예전에 참여했던 줄이 남아 있으면 그 줄을 새 참여로 고치기
-    await client.query(
+    const { rows } = await client.query(
       `INSERT INTO pot_members (pot_id, user_id, quantity, status, held_until,
                                 refund_bank_id, refund_bank_name, refund_number, refund_holder)
        VALUES ($1, $2, $3, $4,
@@ -47,15 +56,39 @@ router.post('/:id/join', requireAuth, loadPot, async (req, res) => {
        SET quantity = EXCLUDED.quantity, status = EXCLUDED.status,
            held_until = EXCLUDED.held_until, depositor_name = NULL, created_at = now(),
            refund_bank_id = EXCLUDED.refund_bank_id, refund_bank_name = EXCLUDED.refund_bank_name,
-           refund_number = EXCLUDED.refund_number, refund_holder = EXCLUDED.refund_holder`,
+           refund_number = EXCLUDED.refund_number, refund_holder = EXCLUDED.refund_holder
+       RETURNING id`,
       [pot.id, req.user.id, quantity, isBuy(pot) ? 'holding' : 'requested', isBuy(pot),
         refund?.bankId, refund?.bankName, refund?.number, refund?.holder],
     )
+
+    await saveItems(client, rows[0].id, items)
     return null
   })
   if (error) return fail(res, 409, ...error)
 
   res.status(201).json({ membership: await findMember(req.pot.id, req.user.id) })
+})
+
+// 총대가 담은 상품 바꾸기. 총대는 입금하지 않아서 모집 중에는 언제든 바꿀 수 있음
+router.put('/:id/members/me/items', requireAuth, loadPot, async (req, res) => {
+  if (!req.isOwner) return fail(res, 403, 'FORBIDDEN', '참여한 뒤에는 상품을 바꿀 수 없어요. 나갔다가 다시 참여해 주세요.')
+
+  const items = readItems(req.body?.items)
+  const message = checkItems(items)
+  if (message) return fail(res, 422, 'VALIDATION_ERROR', message)
+
+  const error = await withPotLock(req.pot.id, async (client, pot) => {
+    if (pot.category !== 'daiso') return ['WRONG_STATUS', '다이소 팟에서만 상품을 담을 수 있어요.']
+    if (!isOpen(pot)) return ['CLOSED', '모집이 끝나서 상품을 바꿀 수 없어요.']
+
+    const member = await findMember(pot.id, req.user.id, client)
+    await saveItems(client, member.id, items)
+    return null
+  })
+  if (error) return fail(res, 409, ...error)
+
+  res.json({ pot: await findPot(req.pot.id), membership: await findMember(req.pot.id, req.user.id) })
 })
 
 // 입금 완료 누르기

@@ -93,7 +93,9 @@ CREATE TABLE pots (
                  CHECK (status IN ('recruiting', 'waiting', 'ordering', 'shipping', 'ongoing', 'done', 'refunding', 'canceled')),
   decide_until   TIMESTAMPTZ,  -- 총대가 이때까지 정해야 함
   cancel_reason  VARCHAR(20)
-                 CONSTRAINT pots_cancel_reason_check CHECK (cancel_reason IN ('host', 'deadline', 'no_answer')),
+                 CONSTRAINT pots_cancel_reason_check CHECK (cancel_reason IN ('host', 'deadline', 'no_answer', 'split')),
+  split_until    TIMESTAMPTZ,  -- 배송비 나누기에 이때까지 대답해야 함
+  reopened       BOOLEAN NOT NULL DEFAULT false, -- 품절 상품을 빼고 다시 모집하는지
   recruit_minutes INT NOT NULL, -- 연장까지 더한 모집 기간(분)
   bank_id        INT REFERENCES banks(id), -- 목록에서 고른 은행
   bank_name      VARCHAR(30),              -- '기타'를 골라 직접 적은 은행
@@ -148,6 +150,12 @@ CREATE TABLE pot_members (
   receipt_problem  VARCHAR(20)
                    CONSTRAINT pot_members_receipt_problem_check
                    CHECK (receipt_problem IN ('not_received', 'missing', 'damaged')),
+  split_consent    VARCHAR(10) -- 배송비 나누기에 대한 대답. 묻지 않았으면 NULL
+                   CONSTRAINT pot_members_split_consent_check CHECK (split_consent IN ('pending', 'agreed', 'declined')),
+  shipping_share   INT NOT NULL DEFAULT 0 -- 내야 할 배송비
+                   CONSTRAINT pot_members_shipping_share_check CHECK (shipping_share >= 0),
+  shipping_status  VARCHAR(10) -- 배송비 입금 상태. 낼 것이 없으면 NULL
+                   CONSTRAINT pot_members_shipping_status_check CHECK (shipping_status IN ('unpaid', 'paid', 'confirmed')),
   created_at     TIMESTAMPTZ NOT NULL DEFAULT now(),
 
   UNIQUE (pot_id, user_id),
@@ -162,6 +170,22 @@ CREATE TABLE pot_members (
   )
 );
 ALTER TABLE pot_members ENABLE ROW LEVEL SECURITY;
+
+
+CREATE TABLE daiso_items (
+  id         SERIAL PRIMARY KEY,
+  member_id  INT NOT NULL REFERENCES pot_members(id) ON DELETE CASCADE, -- 담은 사람
+  pd_no      VARCHAR(20),             -- 다이소몰 상품 번호. 캡처에서 못 찾았으면 NULL
+  name       VARCHAR(200) NOT NULL,
+  price      INT NOT NULL CHECK (price BETWEEN 1 AND 100000), -- 담은 순간의 한 개 가격
+  image_url  TEXT,
+  quantity   INT NOT NULL CHECK (quantity BETWEEN 1 AND 99),
+  item_key   TEXT NOT NULL            -- 같은 상품끼리 묶는 값. DB가 알아서 채움
+             GENERATED ALWAYS AS (COALESCE(pd_no, name || '/' || price::text)) STORED,
+  in_cart    BOOLEAN NOT NULL DEFAULT false -- 총대가 장바구니에 담았는지
+);
+CREATE INDEX idx_daiso_items_member ON daiso_items(member_id);
+ALTER TABLE daiso_items ENABLE ROW LEVEL SECURITY;
 
 CREATE TABLE refunds (
   id                SERIAL PRIMARY KEY,

@@ -2,7 +2,7 @@ import { Router } from 'express'
 import { loadPot } from '../middleware/loadPot.js'
 import { requireAuth } from '../middleware/requireAuth.js'
 import { withPotLock } from '../potLock.js'
-import { extendHours, hasRoom, isBuy } from '../potRules.js'
+import { extendHours, FREE_SHIPPING, hasRoom, isBuy } from '../potRules.js'
 import { findPot } from '../pots.js'
 import { cancelPot } from '../potStatus.js'
 import { fail } from '../utils.js'
@@ -18,8 +18,11 @@ router.post('/:id/close', requireAuth, loadPot, async (req, res) => {
 
   const error = await withPotLock(req.pot.id, async (client, pot) => {
     if (!isBeforeStart(pot)) return ['WRONG_STATUS', '지금은 마감할 수 없어요.']
-    if (pot.category === 'daiso') return ['NOT_READY', '다이소 팟 마감은 아직 준비 중이에요.']
     if (pot.waitingCount > 0) return ['UNCONFIRMED', '아직 입금을 확인하지 않은 사람이 있어요.']
+    if (pot.category === 'daiso' && pot.itemAmount === 0) return ['EMPTY', '담긴 상품이 없어요.']
+    if (pot.category === 'daiso' && pot.itemAmount < FREE_SHIPPING) {
+      return ['SHORTFALL', '상품값이 3만 원이 안 돼요. 배송비를 어떻게 할지 골라 주세요.']
+    }
 
     // 단일 품목이 남았으면 총대가 사겠다고 했을 때만 진행하기
     const rest = pot.category === 'single' ? pot.totalQty - pot.joinedQty : 0

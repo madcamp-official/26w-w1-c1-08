@@ -1,5 +1,5 @@
 import { findMembers } from './members.js'
-import { decideUntil, extendHours, isBuy, isFull } from './potRules.js'
+import { decideUntil, extendHours, isBuy, isFull, SHIPPING_FEE } from './potRules.js'
 import { findPot } from './pots.js'
 import { addRefund, hasOpenRefund } from './refunds.js'
 
@@ -14,9 +14,47 @@ export async function cancelPot(client, pot, reason) {
   }
   const hasRefund = await hasOpenRefund(pot.id, client)
   await client.query(
-    'UPDATE pots SET status = $1, cancel_reason = $2, decide_until = NULL WHERE id = $3',
+    `UPDATE pots
+     SET status = $1, cancel_reason = $2, decide_until = NULL, split_until = NULL
+     WHERE id = $3`,
     [hasRefund ? 'refunding' : 'canceled', reason, pot.id],
   )
+}
+
+// 배송비를 나누지 않는 사람을 팟에서 빼고 환불 목록에 넣기
+export async function dropFromSplit(client, pot, member) {
+  await addRefund(client, pot, member)
+  await client.query(
+    `UPDATE pot_members SET status = 'left', split_consent = 'declined' WHERE id = $1`,
+    [member.id],
+  )
+}
+
+// 모두 대답했으면 동의한 사람끼리 배송비 나누기
+async function settleSplit(client, pot) {
+  // 1) 대답할 시간이 지났으면 대답하지 않은 사람은 거절한 것으로 보기
+  let members = await findMembers(pot.id, client)
+  if (pot.splitUntil <= new Date()) {
+    for (const member of members.filter((m) => m.splitConsent === 'pending')) {
+      await dropFromSplit(client, pot, member)
+    }
+    members = await findMembers(pot.id, client)
+  }
+  if (members.some((m) => m.splitConsent === 'pending')) return
+
+  // 2) 상품을 담은 사람끼리 나누기. 아무도 없으면 취소하기
+  const sharers = members.filter((m) => m.itemAmount > 0)
+  if (sharers.length === 0) return cancelPot(client, pot, 'split')
+
+  // 3) 한 사람이 낼 금액 정하기. 총대는 보낼 필요가 없으니 바로 확인된 것으로 두기
+  await client.query(
+    `UPDATE pot_members
+     SET shipping_share = $1,
+         shipping_status = CASE WHEN user_id = $2 THEN 'confirmed' ELSE 'unpaid' END
+     WHERE id = ANY($3::int[])`,
+    [Math.ceil(SHIPPING_FEE / sharers.length), pot.ownerId, sharers.map((m) => m.id)],
+  )
+  await client.query('UPDATE pots SET split_until = NULL WHERE id = $1', [pot.id])
 }
 
 // 팟원이 모두 받았으면 팟을 끝내기
@@ -54,7 +92,8 @@ export async function settlePot(client, potId) {
         return findPot(potId, client)
       }
     }
-    if (isLate || isFull(pot)) {
+    // 다시 모집하는 팟은 빠질 시간을 주려고 자리가 차 있어도 마감 시간까지 기다리기
+    if (isLate || (isFull(pot) && !pot.reopened)) {
       await client.query(
         `UPDATE pots SET status = 'waiting', decide_until = $1 WHERE id = $2`,
         [decideUntil(pot, isLate ? pot.deadline : now), pot.id],
@@ -65,6 +104,11 @@ export async function settlePot(client, potId) {
 
   if (pot.status === 'waiting' && pot.decideUntil <= new Date()) {
     await cancelPot(client, pot, 'no_answer')
+    pot = await findPot(potId, client)
+  }
+
+  if (pot.status === 'ordering' && pot.splitUntil) {
+    await settleSplit(client, pot)
     pot = await findPot(potId, client)
   }
 

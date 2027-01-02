@@ -1,5 +1,8 @@
 const HOUR = 60 * 60 * 1000
 
+export const FREE_SHIPPING = 30000 // 다이소몰에서 이 금액부터 배송비가 없음
+export const SHIPPING_FEE = 3000
+
 export const isBuy = (pot) => ['single', 'daiso'].includes(pot.category)
 export const isOpen = (pot) => pot.status === 'recruiting' && pot.deadline > new Date()
 export const isOver = (pot) => ['done', 'refunding', 'canceled'].includes(pot.status)
@@ -12,9 +15,15 @@ export function hasRoom(pot, quantity) {
   return pot.maxMembers === null || pot.memberCount + pot.waitingCount < pot.maxMembers
 }
 
-// 환불할 금액. 다이소는 상품 담기를 만들 때 계산하기
-export const refundAmount = (pot, member) =>
-  (pot.category === 'single' ? pot.unitPrice * member.quantity : 0)
+// 환불할 금액. 단일 품목은 한 개 값 × 수량, 다이소는 담은 상품값과 이미 보낸 배송비
+export function refundAmount(pot, member) {
+  if (pot.category === 'single') return pot.unitPrice * member.quantity
+  return member.itemAmount + sentShipping(member)
+}
+
+// 총대에게 이미 보낸 배송비
+export const sentShipping = (member) =>
+  (['paid', 'confirmed'].includes(member.shippingStatus) ? member.shippingShare : 0)
 
 // 모두 확정돼서 자리가 다 찼는지
 export const isFull = (pot) => pot.waitingCount === 0 && !hasRoom(pot, 1)
@@ -32,4 +41,5 @@ export const decideUntil = (pot, from) => new Date(from.getTime() + (isBuy(pot) 
 export const isDue = (pot) =>
   (pot.status === 'recruiting' && pot.deadline <= new Date())
   || (pot.status === 'waiting' && pot.decideUntil <= new Date())
+  || (pot.status === 'ordering' && pot.splitUntil !== null && pot.splitUntil <= new Date())
   || (pot.status === 'shipping' && pot.receiveUntil !== null && pot.receiveUntil <= new Date())

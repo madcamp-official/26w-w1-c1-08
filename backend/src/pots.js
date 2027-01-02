@@ -11,7 +11,7 @@ const COLUMNS = `
   p.meet_place AS "meetPlace", p.max_members AS "maxMembers", p.created_at AS "createdAt",
   p.photo_paths AS "photoPaths", p.decide_until AS "decideUntil",
   p.cancel_reason AS "cancelReason", p.recruit_minutes AS "recruitMinutes",
-  p.receive_until AS "receiveUntil",
+  p.receive_until AS "receiveUntil", p.split_until AS "splitUntil", p.reopened,
   u.id AS "ownerId", u.nickname AS "ownerNickname",
   d.id AS "dormId", d.name AS "dormName",
   z.id AS "zoneId", z.name AS "zoneName",
@@ -19,6 +19,9 @@ const COLUMNS = `
   s.shipping_fee AS "shippingFee", s.total_qty AS "totalQty",
   s.max_per_person AS "maxPerPerson",
   CEIL((s.item_price + s.shipping_fee)::numeric / s.total_qty)::int AS "unitPrice",
+  (SELECT COALESCE(SUM(i.price * i.quantity), 0)::int
+   FROM daiso_items i JOIN pot_members m ON m.id = i.member_id
+   WHERE m.pot_id = p.id AND m.status = 'confirmed') AS "itemAmount",
   (SELECT COUNT(*)::int FROM pot_members m
    WHERE m.pot_id = p.id AND m.status = 'confirmed') AS "memberCount",
   (SELECT COALESCE(SUM(m.quantity), 0)::int FROM pot_members m

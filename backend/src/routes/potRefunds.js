@@ -1,7 +1,9 @@
 import { Router } from 'express'
+import { findMember } from '../members.js'
 import { loadPot } from '../middleware/loadPot.js'
 import { requireAuth } from '../middleware/requireAuth.js'
 import { withPotLock } from '../potLock.js'
+import { isOver } from '../potRules.js'
 import { findPotSecrets } from '../pots.js'
 import { findRefunds, hasOpenRefund } from '../refunds.js'
 import { fail } from '../utils.js'
@@ -57,13 +59,17 @@ router.post('/:id/refunds/:refundId/received', requireAuth, loadPot, async (req,
       `UPDATE refunds SET status = 'received', received_at = now() WHERE id = $1`,
       [refund.id],
     )
-    // 다 쓴 환불 계좌는 지우기
-    await client.query(
-      `UPDATE pot_members
-       SET refund_bank_id = NULL, refund_bank_name = NULL, refund_number = NULL, refund_holder = NULL
-       WHERE pot_id = $1 AND user_id = $2`,
-      [pot.id, req.user.id],
-    )
+    // 더 받을 환불이 없으면 계좌 지우기. 아직 팟에 있는 사람은 또 환불받을 수 있어서 남기기
+    const member = await findMember(pot.id, req.user.id, client)
+    const isFinished = member.status === 'left' || isOver(pot)
+    if (isFinished && !(await hasOpenRefund(pot.id, client, req.user.id))) {
+      await client.query(
+        `UPDATE pot_members
+         SET refund_bank_id = NULL, refund_bank_name = NULL, refund_number = NULL, refund_holder = NULL
+         WHERE id = $1`,
+        [member.id],
+      )
+    }
     // 마지막 환불이면 팟을 취소로 닫기
     if (pot.status === 'refunding' && !(await hasOpenRefund(pot.id, client))) {
       await client.query(`UPDATE pots SET status = 'canceled' WHERE id = $1`, [pot.id])

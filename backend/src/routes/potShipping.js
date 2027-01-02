@@ -29,6 +29,7 @@ router.post('/:id/shipping', requireAuth, loadPot, async (req, res) => {
     if (!isBuy(pot) || !['ordering', 'shipping'].includes(pot.status)) {
       return ['WRONG_STATUS', '지금은 송장을 적을 수 없어요.']
     }
+    if (pot.splitUntil) return ['SPLIT_WAITING', '배송비 나누기 대답을 기다리고 있어요.']
     await client.query(
       `UPDATE pots SET status = 'shipping', courier = $1, tracking_no = $2 WHERE id = $3`,
       [courier, trackingNo, pot.id],
@@ -53,6 +54,7 @@ router.post('/:id/advance', requireAuth, loadPot, async (req, res) => {
   const error = await withPotLock(req.pot.id, async (client, pot) => {
     const from = to === 'shipping' ? 'ordering' : 'ongoing'
     if (pot.status !== from) return ['WRONG_STATUS', '지금은 이 단계로 넘어갈 수 없어요.']
+    if (pot.splitUntil) return ['SPLIT_WAITING', '배송비 나누기 대답을 기다리고 있어요.']
 
     await client.query('UPDATE pots SET status = $1 WHERE id = $2', [to, pot.id])
     return null
