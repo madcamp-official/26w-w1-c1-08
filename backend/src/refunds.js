@@ -23,9 +23,8 @@ export async function findRefunds(potId, db = pool) {
   }))
 }
 
-// 입금한 사람을 환불 목록에 넣기
-export async function addRefund(client, pot, member) {
-  const amount = refundAmount(pot, member)
+// 입금한 사람을 환불 목록에 넣기. 금액을 안 정하면 낸 돈 모두 돌려주기
+export async function addRefund(client, pot, member, amount = refundAmount(pot, member)) {
   if (amount === 0) return
   await client.query(
     `INSERT INTO refunds (pot_id, member_id, amount, deposit_confirmed)

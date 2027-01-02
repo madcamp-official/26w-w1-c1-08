@@ -7,7 +7,7 @@ const COLUMNS = `
   m.split_consent AS "splitConsent", m.shipping_share AS "shippingShare",
   m.shipping_status AS "shippingStatus",
   (SELECT COALESCE(json_agg(json_build_object(
-     'id', i.id, 'pdNo', i.pd_no, 'name', i.name, 'price', i.price,
+     'id', i.id, 'key', i.item_key, 'pdNo', i.pd_no, 'name', i.name, 'price', i.price,
      'imageUrl', i.image_url, 'quantity', i.quantity) ORDER BY i.id), '[]')
    FROM daiso_items i WHERE i.member_id = m.id) AS "items",
   (SELECT COALESCE(SUM(i.price * i.quantity), 0)::int

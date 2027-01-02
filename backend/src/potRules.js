@@ -18,9 +18,12 @@ export function hasRoom(pot, quantity) {
 // 환불할 금액. 단일 품목은 한 개 값 × 수량, 다이소는 담은 상품값과 이미 보낸 배송비
 export function refundAmount(pot, member) {
   if (pot.category === 'single') return pot.unitPrice * member.quantity
-  const sentShipping = ['paid', 'confirmed'].includes(member.shippingStatus)
-  return member.itemAmount + (sentShipping ? member.shippingShare : 0)
+  return member.itemAmount + sentShipping(member)
 }
+
+// 총대에게 이미 보낸 배송비
+export const sentShipping = (member) =>
+  (['paid', 'confirmed'].includes(member.shippingStatus) ? member.shippingShare : 0)
 
 // 모두 확정돼서 자리가 다 찼는지
 export const isFull = (pot) => pot.waitingCount === 0 && !hasRoom(pot, 1)

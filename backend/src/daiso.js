@@ -1,4 +1,8 @@
+import { pool } from './db.js'
+import { findMembers } from './members.js'
 import { text } from './potInput.js'
+import { sentShipping } from './potRules.js'
+import { addRefund } from './refunds.js'
 
 const MAX_ITEMS = 50
 const IMAGE_URL = 'https://cdn.daisomall.co.kr/'
@@ -42,5 +46,53 @@ export async function saveItems(client, memberId, items) {
        VALUES ($1, $2, $3, $4, $5, $6)`,
       [memberId, pdNo, name, price, imageUrl, quantity],
     )
+  }
+}
+
+// 확정된 사람들의 상품을 같은 것끼리 합친 주문 목록
+export async function findOrder(potId, db = pool) {
+  const { rows } = await db.query(
+    `SELECT i.item_key AS "key", MIN(i.pd_no) AS "pdNo", MIN(i.name) AS "name",
+            MIN(i.image_url) AS "imageUrl", SUM(i.quantity)::int AS "quantity",
+            SUM(i.price * i.quantity)::int AS "amount", BOOL_AND(i.in_cart) AS "inCart"
+     FROM daiso_items i
+     JOIN pot_members m ON m.id = i.member_id
+     WHERE m.pot_id = $1 AND m.status = 'confirmed'
+     GROUP BY i.item_key
+     ORDER BY MIN(i.id)`,
+    [potId],
+  )
+  return rows
+}
+
+// 품절된 상품 빼기. 남은 수량은 먼저 참여한 사람부터 갖고, 못 산 만큼은 환불 목록에 넣기
+export async function cutItems(client, pot, soldOut) {
+  const left = new Map(soldOut.map((item) => [item.key, item.left]))
+  const members = (await findMembers(pot.id, client))
+    .filter((m) => m.status === 'confirmed')
+    .sort((a, b) => a.createdAt - b.createdAt)
+
+  for (const member of members) {
+    let cutAmount = 0 // 못 산 상품값
+    let keptCount = 0 // 그대로 사는 개수
+    for (const item of member.items) {
+      const keep = left.has(item.key) ? Math.min(item.quantity, left.get(item.key)) : item.quantity
+      if (left.has(item.key)) left.set(item.key, left.get(item.key) - keep)
+      cutAmount += item.price * (item.quantity - keep)
+      keptCount += keep
+
+      if (keep === 0) {
+        await client.query('DELETE FROM daiso_items WHERE id = $1', [item.id])
+      } else if (keep < item.quantity) {
+        await client.query('UPDATE daiso_items SET quantity = $1 WHERE id = $2', [keep, item.id])
+      }
+    }
+
+    // 총대는 돈을 보내지 않아서 환불할 것이 없음
+    if (member.userId === pot.ownerId) continue
+    await addRefund(client, pot, member, cutAmount + sentShipping(member))
+    if (keptCount === 0) {
+      await client.query(`UPDATE pot_members SET status = 'left' WHERE id = $1`, [member.id])
+    }
   }
 }

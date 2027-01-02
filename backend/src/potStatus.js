@@ -92,7 +92,8 @@ export async function settlePot(client, potId) {
         return findPot(potId, client)
       }
     }
-    if (isLate || isFull(pot)) {
+    // 다시 모집하는 팟은 빠질 시간을 주려고 자리가 차 있어도 마감 시간까지 기다리기
+    if (isLate || (isFull(pot) && !pot.reopened)) {
       await client.query(
         `UPDATE pots SET status = 'waiting', decide_until = $1 WHERE id = $2`,
         [decideUntil(pot, isLate ? pot.deadline : now), pot.id],
