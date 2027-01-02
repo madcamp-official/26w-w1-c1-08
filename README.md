@@ -57,15 +57,15 @@
 
 | 기능 | 설명 | 우선순위 |
 |---|---|---|
-| 학교 메일 가입·로그인 | 학교 메일로 가입하고 비밀번호, 닉네임, 기숙사, 층을 정합니다 | MVP |
-| 팟 목록 | 카테고리 탭과 '내 팟'으로 팟을 나눠 봅니다. 로그인하지 않아도 볼 수 있습니다 | MVP |
+| 학교 메일 가입·로그인 | 학교 메일로 받은 6자리 번호로 인증하고, 비밀번호, 닉네임, 사는 곳(기숙사와 층 또는 자취 권역)을 정합니다 | MVP |
+| 팟 목록 | 카테고리 탭과 '내 팟'으로 팟을 나눠 봅니다. 로그인해야 볼 수 있습니다 | MVP |
 | 팟 만들기 | 공동구매·배달·세탁·기타 중 **카테고리를 고르고**, 제목·모집 범위·장소·마감·설명을 적습니다 | MVP |
 | 단일 품목 공동구매 | 총대가 상품 링크·물품가·배송비·전체 수량·1인 최대 개수를 적고, 참여자가 수량을 고릅니다. **1인 금액 = (물품가 + 배송비) ÷ 전체 수량 × 내 수량** | MVP |
 | 입금 완료·입금 확인 | 참여자가 '입금 완료'를 누르면 총대가 확인하고, 확인되면 팟원으로 확정됩니다 | MVP |
 | 자리 맡기 | 공동구매에 참여하면 **5분 동안** 자리를 맡아 둡니다. 그 안에 '입금 완료'를 누르지 않으면 자리가 풀립니다 | 필수 |
 | 검색·필터 | 제목·장소·총대 이름으로 검색하고, 지역·상태·정렬을 골라 팟을 찾습니다 | 필수 |
-| 내 정보 | 닉네임·기숙사·층을 고칩니다. 닉네임과 기숙사는 한 번 바꾸면 각각 30일 동안 다시 바꿀 수 없습니다 | 필수 |
-| 사람 정보 보기 | 팟에서 이름을 누르면 권역·기숙사·층이 펼쳐집니다. 로그인하면 참여하지 않은 팟에서도 볼 수 있습니다 | 필수 |
+| 내 정보 | 닉네임과 사는 곳(기숙사와 층 또는 자취 권역)을 고칩니다. 닉네임과 사는 곳은 한 번 바꾸면 각각 30일 동안 다시 바꿀 수 없습니다(층은 언제든 가능) | 필수 |
+| 사람 정보 보기 | 팟에서 이름을 누르면 권역·기숙사·층이 펼쳐집니다. 자취생은 권역만 보입니다. 로그인하면 참여하지 않은 팟에서도 볼 수 있습니다 | 필수 |
 | 다이소 공동구매 | 참여자가 장바구니 캡처나 상품 링크·번호로 상품을 담으면 모두의 상품이 한 목록으로 합쳐집니다. 캡처는 AI가 상품명·가격·수량을 읽습니다 | 필수 |
 | 품절 확인 | 상품을 담을 때와 주문 직전에 살 수 있는지 확인합니다. 주문 직전에 품절이면 그 상품을 빼고 다시 모집합니다 | 필수 |
 | 배송비 나누기(n빵) | 다이소 팟이 마감 때 30,000원 미만이면 총대가 **배송비 n빵 / 총대가 배송비 내기 / 기간 연장** 중에 고릅니다. n빵은 동의한 사람끼리 배송비(3,000원)를 나눕니다 | 필수 |
@@ -209,14 +209,14 @@ flowchart TD
     M -->|내 팟| D
 ```
 
-로그인하지 않고 팟 만들기·참여하기를 누르면 로그인으로 보내고, 로그인 후 보던 화면으로 돌아옵니다.
+로그인하지 않고 팟 화면을 열면 로그인으로 보내고, 로그인 후 보던 화면으로 돌아옵니다.
 
 ### 페이지별 화면 설계
 
 | 페이지 | 주요 UI 요소 | 입력 요소 | 사용자 행동 | 비고 |
 |---|---|---|---|---|
-| 가입·로그인 | 메일·인증번호 입력, 타이머 | 학교 메일, 6자리 코드, 비밀번호, 닉네임, 기숙사 | 인증번호 받기, 인증, 가입, 로그인 | 허용한 학교 메일만 |
-| 홈 | 카테고리 탭, 검색창, 팟 카드 | 검색어, 지역·상태·정렬 선택 | 팟 찾기, 상세 이동, 팟 만들기
+| 가입·로그인 | 메일·인증번호 입력, 타이머 | 학교 메일, 6자리 코드, 비밀번호, 닉네임, 기숙사·층 또는 자취 권역 | 인증번호 받기, 인증, 가입, 로그인 | 허용한 학교 메일만 |
+| 홈 | 카테고리 탭, 검색창, 팟 카드 | 검색어, 지역·상태·정렬 선택 | 팟 찾기, 상세 이동, 팟 만들기 | 로그인 필요 |
 | 팟 만들기 | 카테고리 선택, 폼 | 제목, 모집 범위, 장소, 마감, 설명 (+공동구매: 계좌·상품 정보, 사진{3장까지}) | 팟 열기 | 카테고리별 입력 항목이 달라짐 |
 | 팟 상세(참여자) | 단계 뱃지, 모집 현황, 상품 담기, 보낼 금액, `전체 대화 \| 팟원 대화` 탭 | 수량, 다이소 상품, n빵 동의 | 참여, 입금 완료, 취소, 대화 | 팟원 대화 탭은 참여·입금 확인 후 보임 |
 | 팟 상세(총대) | 입금 확인 목록, 주문 목록, 환불 목록 | 환불 완료 체크 | 입금 확인, 마감, 단계 넘기기, 미달 결정, 취소 | 총대에게만 보임 |
@@ -253,10 +253,11 @@ PostgreSQL 기준입니다. (Supabase를 쓰면 그대로 사용 가능. MySQL�
 
 | 테이블 | 설명 | 우선순위 |
 |---|---|---|
-| `schools` | 가입을 허용한 학교와 메일 도메인 | 필수 |
+| `schools` | 가입을 허용한 학교 | 필수 |
+| `school_domains` | 학교별 메일 도메인(한 학교에 여러 개 가능) | 필수 |
 | `zones` | 학교 안의 권역 | 필수 |
 | `dorms` | 기숙사와 소속 권역 | 필수 |
-| `users` | 사용자(학교 메일, 닉네임, 기숙사). 비밀번호와 인증번호는 Supabase Auth의 `auth.users`가 관리 | 필수 |
+| `users` | 사용자(학교 메일, 닉네임, 권역, 기숙사). 자취생은 기숙사 없이 권역만 가짐. 비밀번호와 인증번호는 Supabase Auth의 `auth.users`가 관리 | 필수 |
 | `pots` | 팟(카테고리·범위·마감·상태·총대 계좌) | 필수 |
 | `single_item_buys` | 단일 품목 공동구매 정보 (pots 1:1) | 필수 |
 | `daiso_buys` | 다이소 공동구매 설정 (pots 1:1) | 필수 |
@@ -271,10 +272,13 @@ PostgreSQL 기준입니다. (Supabase를 쓰면 그대로 사용 가능. MySQL�
 
 ```mermaid
 erDiagram
+    schools ||--o{ school_domains : "메일 도메인"
     schools ||--o{ zones : "권역"
     zones ||--o{ dorms : "기숙사"
-    dorms ||--o{ users : "소속"
-    dorms ||--o{ pots : "모집 범위"
+    zones ||--o{ users : "소속"
+    dorms |o--o{ users : "소속(자취생은 없음)"
+    zones ||--o{ pots : "모집 범위"
+    dorms |o--o{ pots : "모집 범위"
     users ||--o{ pots : "총대"
     users ||--o{ pot_members : "참여"
     pots ||--|| single_item_buys : "1:1"
@@ -292,7 +296,10 @@ erDiagram
     schools {
         int id PK
         string name "학교"
-        string email_domain UK "메일 도메인"
+    }
+    school_domains {
+        string domain PK "메일 도메인"
+        int school_id FK
     }
     zones {
         int id PK
@@ -308,14 +315,16 @@ erDiagram
         uuid id PK "auth.users.id와 같음"
         string email UK "학교 메일"
         string nickname UK
-        int dorm_id FK
+        int zone_id FK
+        int dorm_id FK "자취생은 NULL"
     }
     pots {
         int id PK
         uuid owner_id FK "총대"
         string category "single|daiso|delivery|laundry|etc"
         string title
-        int dorm_id FK
+        int zone_id FK
+        int dorm_id FK "자취생이 만든 팟은 NULL"
         string scope "dorm|zone"
         timestamp deadline
         string status "recruiting→ordering→shipping→done|canceled"
@@ -399,8 +408,13 @@ erDiagram
 -- 가입을 허용한 학교
 CREATE TABLE schools (
   id           SERIAL PRIMARY KEY,
-  name         VARCHAR(60)  NOT NULL,
-  email_domain VARCHAR(100) UNIQUE NOT NULL   -- 예: kaist.ac.kr
+  name         VARCHAR(60)  UNIQUE NOT NULL
+);
+
+-- 학교별 메일 도메인
+CREATE TABLE school_domains (
+  domain    VARCHAR(100) PRIMARY KEY,         -- 예: kaist.ac.kr
+  school_id INT NOT NULL REFERENCES schools(id)
 );
 
 -- 학교 안의 권역
@@ -414,7 +428,8 @@ CREATE TABLE zones (
 CREATE TABLE dorms (
   id      SERIAL PRIMARY KEY,
   zone_id INT NOT NULL REFERENCES zones(id),
-  name    VARCHAR(60) NOT NULL
+  name    VARCHAR(60) NOT NULL,
+  UNIQUE (id, zone_id)
 );
 
 -- 사용자 (비밀번호와 인증번호는 Supabase Auth가 관리)
@@ -422,8 +437,10 @@ CREATE TABLE users (
   id         UUID PRIMARY KEY REFERENCES auth.users(id) ON DELETE CASCADE,
   email      VARCHAR(120) UNIQUE NOT NULL,
   nickname   VARCHAR(30)  UNIQUE NOT NULL,
-  dorm_id    INT NOT NULL REFERENCES dorms(id),
-  created_at TIMESTAMPTZ  NOT NULL DEFAULT now()
+  zone_id    INT NOT NULL REFERENCES zones(id),
+  dorm_id    INT REFERENCES dorms(id),        -- 자취생은 NULL
+  created_at TIMESTAMPTZ  NOT NULL DEFAULT now(),
+  FOREIGN KEY (dorm_id, zone_id) REFERENCES dorms (id, zone_id)
 );
 
 -- 팟
@@ -434,7 +451,8 @@ CREATE TABLE pots (
               CHECK (category IN ('single','daiso','delivery','laundry','etc')),
   title       VARCHAR(100) NOT NULL,
   description TEXT,
-  dorm_id     INT REFERENCES dorms(id),                 -- 모집 범위(기숙사)
+  zone_id     INT NOT NULL REFERENCES zones(id),        -- 모집 범위(권역)
+  dorm_id     INT REFERENCES dorms(id),                 -- 모집 범위(기숙사), 자취생이 만든 팟은 NULL
   scope       VARCHAR(10) NOT NULL DEFAULT 'dorm'
               CHECK (scope IN ('dorm','zone')),         -- 기숙사 단위 / 권역 단위
   meet_place  VARCHAR(100),                             -- 만날 장소
@@ -449,7 +467,9 @@ CREATE TABLE pots (
   -- 배송 (배송 단계에서 총대가 입력)
   courier     VARCHAR(30),                              -- 택배사 (예: 한진택배)
   tracking_no VARCHAR(40),                              -- 송장번호
-  created_at  TIMESTAMPTZ NOT NULL DEFAULT now()
+  created_at  TIMESTAMPTZ NOT NULL DEFAULT now(),
+  FOREIGN KEY (dorm_id, zone_id) REFERENCES dorms (id, zone_id),
+  CHECK (scope <> 'dorm' OR dorm_id IS NOT NULL)
 );
 CREATE INDEX idx_pots_list ON pots(category, status, dorm_id);
 
@@ -555,7 +575,7 @@ CREATE TABLE community_comments (
 );
 ```
 
-> 실제로 적용한 SQL은 `backend/db/schema.sql`, 학교·권역·기숙사 데이터는 `backend/db/seed.sql`에 있습니다. 허용한 학교 메일인지는 `check_signup_domain` 함수를 Supabase의 Before User Created Hook에 연결해 한 번 더 검사합니다.
+> 실제로 적용한 SQL은 `backend/db/schema.sql`, 학교·권역·기숙사 데이터는 `backend/db/seed.sql`에 있습니다. 이미 만든 DB를 바꾸는 SQL은 `backend/db/migrations/`에 있습니다. 허용한 학교 메일인지는 `check_signup_domain` 함수를 Supabase의 Before User Created Hook에 연결해 한 번 더 검사합니다.
 
 > **동시성 주의:** 마지막 한 자리에 두 명이 동시에 참여할 수 있으므로, 참여 저장은 트랜잭션 안에서 팟 행을 잠그고(`SELECT ... FOR UPDATE`) 남은 자리를 확인한 뒤 진행합니다. (회고에 쓰기 좋은 소재)
 
@@ -574,18 +594,19 @@ CREATE TABLE community_comments (
 |---|---|---|---|---|---|
 | POST | `/auth/send-code` | 인증번호 발송 | `{ email }` | `{ ok: true }` | — |
 | POST | `/auth/verify-code` | 인증번호 확인 | `{ email, code }` | `{ verified: true }` + 쿠키 | — |
-| POST | `/auth/signup` | 가입 | `{ password, nickname, dormId }` | `{ user }` (201) | 메일 인증 쿠키 |
+| POST | `/auth/signup` | 가입 | 기숙사 `{ password, nickname, dormId, floor }`, 자취 `{ password, nickname, zoneId }` | `{ user }` (201) | 메일 인증 쿠키 |
 | POST | `/auth/login` | 로그인 | `{ email, password }` | `{ user }` + 쿠키 | — |
 | POST | `/auth/logout` | 로그아웃 | — | `{ ok: true }` | 🔒 |
 | GET | `/me` | 내 정보 | — | `{ user, myPots, joinedPots }` | 🔒 |
-| PATCH | `/me` | 내 정보 수정 | `{ nickname?, dormId? }` | `{ user }` | 🔒 |
+| PATCH | `/me` | 내 정보 수정 | `{ nickname?, dormId?, zoneId?, floor? }` | `{ user }` | 🔒 |
 | GET | `/dorms` | 학교·권역·기숙사 목록 | — | `{ dorms: [{ id, name, zoneId, zoneName, schoolId, schoolName }] }` | — |
 
-- **user:** 가입·로그인은 `{ id, email, nickname, dormId }`, `/me`는 여기에 `dormName, zoneId, zoneName, schoolId, schoolName`을 더합니다. `id`는 UUID 문자열입니다.
+- **user:** 가입·로그인은 `{ id, email, nickname, dormId, zoneId, floor }`, `/me`는 여기에 `dormName, zoneName, schoolId, schoolName`을 더합니다. `id`는 UUID 문자열입니다.
 - **가입 순서:** `send-code` → `verify-code` → `signup`. 이메일은 `verify-code`가 준 쿠키에서 확인하므로 `signup` 요청에는 보내지 않습니다.
-- **입력 규칙:** 비밀번호 8~72자, 닉네임 1~30자(중복 불가), 기숙사는 메일 도메인에 해당하는 학교의 기숙사만 가능합니다.
+- **입력 규칙:** 비밀번호 8~72자, 닉네임 1~30자(중복 불가), 기숙사와 권역은 메일 도메인에 해당하는 학교의 것만 가능합니다.
+- **기숙사·자취:** 기숙사생은 `dormId`와 `floor`를 보내고 권역은 자동으로 정해집니다. 자취생은 `dormId` 없이 `zoneId`만 보내며 `dormId, dormName, floor`가 `null`입니다. 자취생은 동일권역 팟만 보고 만들 수 있습니다(세탁 팟 불가). 사는 곳은 바꾼 뒤 30일 동안 다시 바꿀 수 없습니다.
 - **`/me`:** `myPots`, `joinedPots`는 팟 기능을 만들기 전까지 빈 배열입니다.
-- **에러:** `send-code` 허용한 학교 도메인이 아니면 `422`. `verify-code` 만료·불일치 `422 CODE_INVALID`. `signup` 이메일 미인증 `403`, 이미 가입했거나 닉네임 중복 `409`. `login` 불일치 `401`, 가입을 마치지 않았으면 `403`. `PATCH /me` 바꿀 내용이 없거나 다른 학교 기숙사면 `422`, 닉네임 중복 `409`. 요청이 너무 잦으면 `429`.
+- **에러:** `send-code` 허용한 학교 도메인이 아니면 `422`. `verify-code` 만료·불일치 `422 CODE_INVALID`. `signup` 이메일 미인증 `403`, 이미 가입했거나 닉네임 중복 `409`. `login` 불일치 `401`, 가입을 마치지 않았으면 `403`. `PATCH /me` 바꿀 내용이 없거나 다른 학교 기숙사·권역이면 `422`, 닉네임 중복 `409`. 요청이 너무 잦으면 `429`.
 
 ### 팟
 

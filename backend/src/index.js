@@ -1,11 +1,21 @@
 import cookieParser from 'cookie-parser'
 import authRouter from './routes/auth.js'
 import express from 'express'
+import { findBanks } from './accounts.js'
 import { pool } from './db.js'
 import meRouter from './routes/me.js'
+import potsRouter from './routes/pots.js'
+import usersRouter from './routes/users.js'
+import potMembersRouter from './routes/potMembers.js'
+import potHostRouter from './routes/potHost.js'
+import potRefundsRouter from './routes/potRefunds.js'
+import potShippingRouter from './routes/potShipping.js'
+import potCommentsRouter from './routes/potComments.js'
+import potSplitRouter from './routes/potSplit.js'
+import potOrderRouter from './routes/potOrder.js'
 
 const app = express()        // 서버 앱 만들기
-app.use(express.json())      // 요청에 담긴 JSON을 읽을 수 있게 하기
+app.use(express.json({ limit: '1mb' }))      // 요청에 담긴 JSON을 읽을 수 있게 하기
 app.use(cookieParser())
 app.get('/api/health', (req, res) => {
   res.json({ ok: true })
@@ -28,12 +38,29 @@ app.get('/api/dorms', async (req, res) => {
 })
 
 
+//      /api/banks
+app.get('/api/banks', async (req, res) => {
+  res.json({ banks: await findBanks() })
+})
+
 //    /api/auth
 app.use('/api/auth', authRouter)
 
 //    /api/me
 app.use('/api/me', meRouter)
 
+//    /api/users
+app.use('/api/users', usersRouter)
+
+//    /api/pots
+app.use('/api/pots', potsRouter)
+app.use('/api/pots', potMembersRouter)
+app.use('/api/pots', potHostRouter)
+app.use('/api/pots', potRefundsRouter)
+app.use('/api/pots', potShippingRouter)
+app.use('/api/pots', potCommentsRouter)
+app.use('/api/pots', potSplitRouter)
+app.use('/api/pots', potOrderRouter)
 
 //  공통 에러처리
 app.use((req, res) => {
@@ -43,6 +70,9 @@ app.use((req, res) => {
 app.use((err, req, res, next) => {
   if (err.type === 'entity.parse.failed') {
     return res.status(400).json({ error: { code: 'INVALID_JSON', message: '요청 형식이 올바르지 않아요.' } })
+  }
+  if (err.type === 'entity.too.large') {
+    return res.status(413).json({ error: { code: 'TOO_LARGE', message: '보낸 내용이 너무 커요.' } })
   }
   console.error(err)
   res.status(500).json({ error: { code: 'INTERNAL_ERROR', message: '서버에 문제가 생겼어요.' } })
