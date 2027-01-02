@@ -1,9 +1,11 @@
 import { Router } from 'express'
 import { pool } from '../db.js'
+import { findMembers } from '../members.js'
+import { loadPot } from '../middleware/loadPot.js'
 import { requireAuth } from '../middleware/requireAuth.js'
 import { removePhotos, uploadPhotos } from '../photos.js'
-import { checkPot, readPot } from '../potInput.js'
-import { CATEGORY_FILTERS, findPot, findPots, SORTS, STATUS_FILTERS } from '../pots.js'
+import { checkPot, checkTexts, readPot, text } from '../potInput.js'
+import { CATEGORY_FILTERS, findPot, findPots, findPotSecrets, SORTS, STATUS_FILTERS } from '../pots.js'
 import { fail } from '../utils.js'
 
 const router = Router()
@@ -86,6 +88,56 @@ router.post('/', requireAuth, async (req, res) => {
   }
 
   res.status(201).json({ pot: await findPot(potId) })
+})
+
+// 팟 상세
+router.get('/:id', requireAuth, loadPot, async (req, res) => {
+  const { pot, member, isOwner } = req
+
+  // 계좌와 송장은 총대와 참여자에게만
+  const isInside = ['holding', 'paid', 'confirmed'].includes(member?.status)
+  const secrets = isInside
+    ? await findPotSecrets(pot.id)
+    : { account: null, courier: null, trackingNo: null }
+
+  // 총대는 신청한 사람까지 모두, 나머지는 확정된 사람만
+  const members = await findMembers(pot.id)
+  const shown = isOwner
+    ? members
+    : members
+        .filter((m) => m.status === 'confirmed')
+        .map(({ id, userId, nickname, quantity, status }) => ({ id, userId, nickname, quantity, status }))
+
+  res.json({ pot: { ...pot, ...secrets }, members: shown, myMembership: member })
+})
+
+// 팟 수정
+router.patch('/:id', requireAuth, loadPot, async (req, res) => {
+  const { pot, isOwner } = req
+  if (!isOwner) return fail(res, 403, 'FORBIDDEN', '총대만 할 수 있어요.')
+  if (['done', 'canceled'].includes(pot.status)) {
+    return fail(res, 409, 'CLOSED', '끝난 팟은 고칠 수 없어요.')
+  }
+
+  const { title, description, meetPlace } = req.body ?? {}
+  if (title === undefined && description === undefined && meetPlace === undefined) {
+    return fail(res, 422, 'VALIDATION_ERROR', '바꿀 내용을 적어 주세요.')
+  }
+
+  const changed = {
+    buy: ['single', 'daiso'].includes(pot.category),
+    title: title === undefined ? pot.title : text(title),
+    description: description === undefined ? pot.description : text(description),
+    meetPlace: meetPlace === undefined ? pot.meetPlace : text(meetPlace) || null,
+  }
+  const message = checkTexts(changed)
+  if (message) return fail(res, 422, 'VALIDATION_ERROR', message)
+
+  await pool.query(
+    'UPDATE pots SET title = $1, description = $2, meet_place = $3 WHERE id = $4',
+    [changed.title, changed.description, changed.meetPlace, pot.id],
+  )
+  res.json({ pot: await findPot(pot.id) })
 })
 
 export default router

@@ -86,3 +86,16 @@ export async function findPots(user, { mine, category, scope, status, q, sort, p
   )
   return rows.map(toPot)
 }
+
+// 계좌와 송장. 총대와 참여자에게만 보여 줄 정보
+export async function findPotSecrets(id) {
+  const { rows } = await pool.query(
+    `SELECT account_bank AS "bank", account_number AS "number", account_holder AS "holder",
+            courier, tracking_no AS "trackingNo"
+     FROM pots
+     WHERE id = $1`,
+    [id],
+  )
+  const { courier, trackingNo, ...account } = rows[0]
+  return { account: account.bank ? account : null, courier, trackingNo }
+}
