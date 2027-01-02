@@ -93,7 +93,7 @@ export default function Home() {
           <select aria-label="정렬" value={sort} onChange={(e) => set('sort', e.target.value === 'LATEST' ? '' : e.target.value)}>
             {Object.entries(SORTS).map(([key, name]) => <option key={key} value={key}>{name}</option>)}
           </select>
-          {filtered && <button type="button" className="reset" onClick={() => setAll({ area: '', status: '', sort: '' })}>필터 초기화</button>}
+          {filtered && <button type="button" className="reset" aria-label="필터 초기화" onClick={() => setAll({ area: '', status: '', sort: '' })}><span>필터 초기화</span><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" strokeWidth="2.4" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M4 4v5h5M4.6 9A8 8 0 1 1 4 13" /></svg></button>}
         </div>
       </div>
       {q.trim() && pots && (

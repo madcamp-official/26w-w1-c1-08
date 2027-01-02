@@ -33,7 +33,7 @@ export function usePotTab(pot, blocked) {
   const tabs = pot ? tabsOf(pot, blocked) : []
   const has = (key) => tabs.some((t) => t.key === key)
   const asked = params.get('tab')
-  const tab = has(asked) ? asked : asked === 'work' && has('pay') ? 'pay' : 'info' // 무산되면 진행 탭이 없어지므로 환불을 보여 줍니다.
+  const tab = has(asked) ? asked : asked === 'work' && has('pay') ? 'pay' : 'info' // 취소되면 진행 탭이 없어지므로 환불을 보여 줍니다.
   const shown = useRef(tab)
   useLayoutEffect(() => {
     if (shown.current === tab) return

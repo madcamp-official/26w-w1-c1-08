@@ -6,6 +6,7 @@ import { useAction, useLoad } from '../hooks'
 import { checkStock } from '../stock'
 import { useToast } from '../toast'
 import CartCheck from './CartCheck'
+import Extend, { extendBlock, Period } from './Extend'
 import ItemPhoto from './ItemPhoto'
 import SoldOut from './SoldOut'
 import Shortfall from './Shortfall'
@@ -22,6 +23,7 @@ export default function HostPanel({ pot, reload }) {
 
   const late = pot.stage === 'DECIDING' // 모집이 끝나 총대의 응답을 기다리는 중
   const open = late || pot.stage === 'RECRUITING'
+  const alone = !pot.members.some((m) => m.user.id !== pot.host.id) // 총대 말고는 아무도 없음
 
   if (['REFUNDING', 'CANCELED'].includes(pot.stage)) return buy ? <Refunds pot={pot} onDone={reload} /> : null
   return (
@@ -34,10 +36,12 @@ export default function HostPanel({ pot, reload }) {
         {buy && pot.stage !== 'DONE' && <div className="part" data-in="pay"><Payments pot={pot} action={action} /></div>}
         <div className="part" data-in="work">
           {!buy && <h2>총대 메뉴</h2>}
-          {late && <p><b>모집이 마감됐어요.</b> {dateTime(pot.decideUntil)}까지 {buy ? '주문할지 정하지 않으면 공구가 무산되고, 받은 돈을 환불해야 해요.' : '시작하지 않으면 팟이 취소돼요.'}</p>}
+          {late && <p><b>모집이 마감됐어요.</b> {alone && '아직 참여한 사람이 없어요. '}{dateTime(pot.decideUntil)}까지 {alone ? '진행하거나 기간을 연장하지 않으면 팟이 취소돼요.' : buy ? '주문하거나 기간을 연장하지 않으면 팟이 취소되고, 받은 돈을 환불해야 해요.' : '시작하거나 기간을 연장하지 않으면 팟이 취소돼요.'}</p>}
+          {open && <Period pot={pot} />}
           {open && (buy
             ? <CloseBuy pot={pot} action={action} />
             : <button type="button" className="go wide" disabled={busy} onClick={() => run(() => api.close(pot.id), '팟을 시작했어요.')}>{late ? '팟 시작하기' : '모집 마감하고 시작하기'}</button>)}
+          {late && !buy && <ExtendButton pot={pot} action={action} />}
           {pot.stage === 'SHIPPING' && next('도착해서 모두 나눠 줬어요', '팟을 마쳤어요.')}
           {pot.stage === 'ONGOING' && next('팟 마치기', '팟을 마쳤어요.')}
           {pot.stage === 'DONE' && <p><b>팟이 끝났어요.</b> 수고했어요.</p>}
@@ -115,7 +119,20 @@ function Payments({ pot, action: { busy, run } }) {
   )
 }
 
-function CloseBuy({ pot, action: { busy, run } }) {
+// 마감된 팟에서 누르면 기간을 고르는 칸이 펼쳐집니다. 연장할 수 없으면 나오지 않습니다.
+function ExtendButton({ pot, action }) {
+  const [open, setOpen] = useState(false)
+  if (extendBlock(pot)) return null
+  return (
+    <>
+      <button type="button" className="wide" aria-expanded={open} onClick={() => setOpen(!open)}>기간 연장하기</button>
+      {open && <section className="say stack tight" aria-label="기간 연장"><Extend pot={pot} action={action} /></section>}
+    </>
+  )
+}
+
+function CloseBuy({ pot, action }) {
+  const { busy, run } = action
   const toast = useToast()
   const [checking, setChecking] = useState(false)
   const [stopped, setStopped] = useState(null) // 살 수 없는 상품이 있어 멈췄을 때 { problems, go }
@@ -170,7 +187,7 @@ function CloseBuy({ pot, action: { busy, run } }) {
     <>
       {waiting && <p className="sub">입금 확인을 기다리는 사람이 있어요. 먼저 확인해 주세요.</p>}
       {paying > 0 && <p className="sub">{paying}명이 입금하는 중이에요. 길어도 {HOLD_MINUTES}분 뒤에는 마감할 수 있어요.</p>}
-      {short && (late || choosing) && <Shortfall pot={pot} amount={amount} people={confirmed.length} hostPays={() => check((note = '') => run(() => api.shortfall(pot.id, { decision: 'host' }), `배송비를 내고 주문을 시작해요.${note}`))} busy={busy || checking} blocked={blocked} run={run} split={split} />}
+      {short && (late || choosing) && <Shortfall pot={pot} amount={amount} people={confirmed.length} hostPays={() => check((note = '') => run(() => api.shortfall(pot.id, { decision: 'host' }), `배송비를 내고 주문을 시작해요.${note}`))} blocked={blocked} action={action} split={split} />}
       {checking && <p role="status" className="loading">재고를 확인하는 중이에요.</p>}
       {stopped && (
         <SoldOut rows={stopped.problems} blocked={blocked} onReopen={reopen} onIgnore={stopped.go} onUnmark={(row) => solved(row)} />
@@ -183,6 +200,7 @@ function CloseBuy({ pot, action: { busy, run } }) {
         </details>
       )}
       {unsold > 0 && confirmed.length > 0 && <p className="sub">아직 {unsold}개가 남았어요. 지금 마감하면 남은 {won(pot.itemPrice + pot.shippingFee - amount)}은 총대가 내야 해요.</p>}
+      {late && !short && <ExtendButton pot={pot} action={action} />}
       {short
         ? !late && !choosing && <button type="button" className="go wide" disabled={blocked} onClick={() => setChoosing(true)}>모집 마감하기</button>
         : <button type="button" className="go wide" disabled={blocked} onClick={() => check(close)}>{stopped ? (late ? '재고 다시 확인하고 주문하기' : '재고 다시 확인하고 마감하기') : late ? '주문하기' : '모집 마감하고 주문하기'}</button>}

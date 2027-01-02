@@ -8,6 +8,12 @@ export function timeLeft(iso) {
   return `${Math.floor(minutes / 1440)}일 남음`
 }
 
+// 분을 '1일 6시간 30분'처럼 읽기 쉽게 바꿉니다.
+export function duration(minutes) {
+  const parts = [[Math.floor(minutes / 1440), '일'], [Math.floor((minutes % 1440) / 60), '시간'], [Math.floor(minutes % 60), '분']]
+  return parts.filter(([n]) => n > 0).map(([n, unit]) => n + unit).join(' ') || '0분'
+}
+
 export function timeAgo(iso) {
   const minutes = Math.floor((Date.now() - new Date(iso)) / 60000)
   if (minutes < 1) return '방금'
@@ -18,6 +24,8 @@ export function timeAgo(iso) {
 
 export const dateTime = (iso) =>
   new Date(iso).toLocaleString('ko-KR', { month: 'long', day: 'numeric', weekday: 'short', hour: 'numeric', minute: '2-digit' })
+
+export const dateOnly = (iso) => new Date(iso).toLocaleDateString('ko-KR', { month: 'long', day: 'numeric' })
 
 // <input type="datetime-local">이 쓰는 모양(2026-12-31T21:00)으로 바꿉니다.
 export function toInputTime(date) {

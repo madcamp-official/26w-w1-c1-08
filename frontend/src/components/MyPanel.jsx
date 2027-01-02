@@ -14,6 +14,7 @@ export default function MyPanel({ pot, reload }) {
   const me = pot.me
   const buy = pot.kind === 'BUY'
   const canceled = ['REFUNDING', 'CANCELED'].includes(pot.stage)
+  const mayLeave = me.mayLeave && !me.left && !pot.isHost && me.paymentStatus !== 'UNPAID' // 입금했지만 환불받고 빠질 수 있는 때
   const canLeave = pot.stage === 'RECRUITING' && (buy ? pot.isHost || me.paymentStatus === 'UNPAID' : !pot.isHost)
 
   return (
@@ -58,13 +59,13 @@ export default function MyPanel({ pot, reload }) {
         !canceled && <p>참여 중이에요. 자세한 약속은 팟원 대화에서 정해요.</p>
       )}
       {canLeave && <button type="button" disabled={busy} onClick={() => run(() => api.leave(pot.id), '참여를 취소했어요.')}>{pot.isHost ? '내 몫 빼기' : '참여 취소'}</button>}
-      {me.mayLeave && !me.left && !pot.isHost && (
+      {mayLeave && (
         <>
-          <small>품절된 상품을 빼고 다시 모집하고 있어요. 원하지 않으면 모집이 끝나기 전에 빠질 수 있어요.</small>
+          <small>처음 약속보다 오래 모집하고 있어요. 원하지 않으면 {dateTime(pot.deadlineAt)} 전에 환불받고 빠질 수 있어요.</small>
           <ConfirmButton disabled={busy} confirm="한 번 더 누르면 팟에서 빠져요" onConfirm={() => run(() => api.leave(pot.id), '팟에서 빠졌어요. 보낸 돈은 총대가 환불해 드려요.')}>빠지고 환불받기</ConfirmButton>
         </>
       )}
-      {buy && !pot.isHost && pot.stage === 'RECRUITING' && !canLeave && !me.mayLeave && !me.left && <small>입금한 뒤에 취소하려면 총대에게 문의해 주세요.</small>}
+      {buy && !pot.isHost && pot.stage === 'RECRUITING' && !canLeave && !mayLeave && !me.left && <small>입금한 뒤에 취소하려면 총대에게 문의해 주세요.</small>}
     </section>
   )
 }
