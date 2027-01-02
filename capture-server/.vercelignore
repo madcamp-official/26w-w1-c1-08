@@ -1,6 +1,0 @@
-.env
-.env.*
-.vercel
-node_modules
-check.js
-server.js

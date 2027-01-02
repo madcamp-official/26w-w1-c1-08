@@ -783,17 +783,15 @@ CREATE INDEX idx_comments_pot ON comments(pot_id, visibility, id);
 - 내용은 200자까지이고, 답글은 한 단계까지만 달 수 있습니다.
 - **에러:** 확정되지 않은 사람이 팟원 대화를 보거나 쓰면 `403`. 답글을 달 글이 없으면 `404`.
 
-### 상품 정보 (capture-server)
-
-상품 정보와 캡처는 팟 백엔드와 나눠서 `capture-server`가 처리합니다. 화면에서는 똑같이 `/api`로 부릅니다.
+### 상품 정보
 
 | Method | Endpoint | 설명 | 요청 | 응답 | 인증 |
 |---|---|---|---|---|---|
-| POST | `/products/capture` | 다이소 장바구니 캡처 읽기 | `{ images: [{ type, data }] }` | `{ items: [{ name, price, quantity, needsCheck }] }` | — |
-| POST | `/products/read-page` | 쇼핑몰 상품 화면 캡처 읽기 | `{ images: [{ type, data }] }` | `{ product: { name, category, count, pieces, packs, price, shippingFee, photo } }` | — |
-| POST | `/products/read-link` | 다이소 상품 번호로 정보 읽기 | `{ pdNo }` | `{ pdNo, name, price, imageUrl }` | — |
-| POST | `/products/match` | 이름과 가격으로 다이소 상품 번호 찾기 | `{ name, price }` | `{ product }` (못 찾으면 `null`) | — |
-| POST | `/products/stock` | 지금 택배로 살 수 있는지 확인 | `{ pdNos }` (100개까지) | `{ items: [{ pdNo, status, left }] }` | — |
+| POST | `/products/capture` | 다이소 장바구니 캡처 읽기 | `{ images: [{ type, data }] }` | `{ items: [{ name, price, quantity, needsCheck }] }` | 🔒 |
+| POST | `/products/read-page` | 쇼핑몰 상품 화면 캡처 읽기 | `{ images: [{ type, data }] }` | `{ product: { name, category, count, pieces, packs, price, shippingFee, photo } }` | 🔒 |
+| POST | `/products/read-link` | 다이소 상품 번호로 정보 읽기 | `{ pdNo }` | `{ pdNo, name, price, imageUrl }` | 🔒 |
+| POST | `/products/match` | 이름과 가격으로 다이소 상품 번호 찾기 | `{ name, price }` | `{ product }` (못 찾으면 `null`) | 🔒 |
+| POST | `/products/stock` | 지금 택배로 살 수 있는지 확인 | `{ pdNos }` (100개까지) | `{ items: [{ pdNo, status, left }] }` | 🔒 |
 
 - **캡처:** Gemini API로 읽습니다. 사진은 1~8장, 모두 합쳐 4.5MB까지이고 저장하지 않습니다. 가격을 읽지 못하면 `price`가 `null`이고, 다시 볼 상품은 `needsCheck`가 `true`입니다.
 - **장바구니 대조:** 총대가 올린 장바구니 캡처를 `/products/capture`로 읽고, 화면이 주문 목록과 비교합니다. 참고용이고 최종 확인은 총대가 합니다.

@@ -13,10 +13,17 @@ import potShippingRouter from './routes/potShipping.js'
 import potCommentsRouter from './routes/potComments.js'
 import potSplitRouter from './routes/potSplit.js'
 import potOrderRouter from './routes/potOrder.js'
+import productsRouter from './routes/products.js'
+import { requireAuth } from './middleware/requireAuth.js'
 
 const app = express()        // 서버 앱 만들기
-app.use(express.json({ limit: '1mb' }))      // 요청에 담긴 JSON을 읽을 수 있게 하기
 app.use(cookieParser())
+
+//    /api/products
+//    캡처 사진은 1MB가 넘어서 아래의 1MB 제한보다 먼저 둠. 4.5MB는 Vercel이 한 번에 받는 최대 크기
+app.use('/api/products', requireAuth, express.json({ limit: '4.5mb' }), productsRouter)
+
+app.use(express.json({ limit: '1mb' }))      // 요청에 담긴 JSON을 읽을 수 있게 하기
 app.get('/api/health', (req, res) => {
   res.json({ ok: true })
 })

@@ -1,7 +1,7 @@
 // 키와 모델을 확인합니다.
-//   npm run check                키와 모델이 되는지 글로 물어보기
-//   npm run check -- 사진.png     장바구니 캡처 한 장을 실제로 읽어 보기
-//   npm run check -- 사진.png 상품   쿠팡, 네이버 같은 상품 화면 캡처 한 장을 읽어 보기
+//   npm run check:ai                키와 모델이 되는지 글로 물어보기
+//   npm run check:ai -- 사진.png     장바구니 캡처 한 장을 실제로 읽어 보기
+//   npm run check:ai -- 사진.png 상품   쿠팡, 네이버 같은 상품 화면 캡처 한 장을 읽어 보기
 import { readFile } from 'node:fs/promises'
 import { extname } from 'node:path'
 import { BACKUP_MODELS, MODEL, explain, ping } from './askAI.js'

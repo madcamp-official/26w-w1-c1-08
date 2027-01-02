@@ -100,16 +100,12 @@ const recruitOf = (pot) => pot.recruitMinutes ?? DEFAULT_HOURS[pot.kind] * 60
 // 더 연장할 수 있는 시간(시간 단위). 1시간이 안 되는 나머지는 버립니다.
 const extendLeft = (pot) => Math.max(0, Math.floor((TOTAL_HOURS[pot.kind] * 60 - recruitOf(pot)) / 60))
 
-// 캡처 서버가 켜져 있으면 진짜 배송 상태를 읽습니다. 꺼져 있으면 예시이고, 송장번호가 6으로 끝나면 배달 완료입니다.
-async function readTracking(code, trackingNo) {
-  if (import.meta.env.VITE_CAPTURE_API !== 'true') {
-    const done = trackingNo.endsWith('6')
-    return { status: 'OK', level: done ? 6 : 3, done, text: done ? '배달 완료' : '간선 상차', where: '대전 허브', time: null }
-  }
-  const res = await fetch('/api/products/track', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ code, trackingNo }) }).catch(() => null)
-  return (res?.ok && await res.json().catch(() => null)) || { status: 'UNKNOWN' }
+// 배송 상태는 예시입니다. 송장번호가 6으로 끝나면 배달 완료입니다.
+async function readTracking(trackingNo) {
+  const done = trackingNo.endsWith('6')
+  return { status: 'OK', level: done ? 6 : 3, done, text: done ? '배달 완료' : '간선 상차', where: '대전 허브', time: null }
 }
-// 캡처 서버가 켜져 있으면 진짜 상품 페이지에서 이름과 가격을 읽습니다.
+// VITE_CAPTURE_API가 true면 백엔드가 진짜 상품 페이지에서 이름과 가격을 읽습니다.
 async function readLink(pdNo) {
   const fail = (message) => new Fail(502, 'PRODUCT_FETCH_FAILED', `${message} 이름과 가격을 직접 적어 주세요.`)
   if (import.meta.env.VITE_CAPTURE_API !== 'true') throw fail('체험 모드에서는 예시 상품만 읽을 수 있어요.')
@@ -117,7 +113,7 @@ async function readLink(pdNo) {
     method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ pdNo }),
   }).catch(() => null)
   const data = await res?.json().catch(() => null)
-  if (!data) throw fail('캡처 서버가 꺼져 있어요.')
+  if (!data) throw fail('서버에 연결하지 못했어요.')
   if (!res.ok) throw fail('상품 정보를 읽지 못했어요.')
   return data
 }
@@ -802,7 +798,7 @@ const routes = [
     const fresh = pot.tracking && Date.now() < new Date(pot.tracking.nextAt)
     if (pot.stage !== 'SHIPPING' || !code || pot.tracking?.done || fresh) return [200, pot.tracking ?? null]
     const { trackingNo } = pot
-    const found = await readTracking(code, trackingNo)
+    const found = await readTracking(trackingNo)
     const now = findPot(id) // 기다리는 동안 송장이 바뀌거나 다른 사람이 먼저 확인했을 수 있습니다.
     if (now.trackingNo !== trackingNo || now.tracking?.done) return [200, now.tracking ?? null]
     const ok = found.status === 'OK'
