@@ -3,7 +3,7 @@ import { Link, useLocation, useNavigate, useNavigationType } from 'react-router'
 import { api } from '../api'
 import { useAuth } from '../auth'
 import { AREAS, KINDS, PAGE_SIZE, REAL_POT, SORTS, STATUSES } from '../config'
-import { useLoad } from '../hooks'
+import { useLoad, useWide } from '../hooks'
 import { lastList, rememberList, useLastList } from '../lastList'
 import { useGlide } from '../motion'
 import Hero from '../components/Hero'
@@ -87,11 +87,20 @@ function PotList({ user }) {
     return lists.flat()
   }, [tab, q, area, status, sort, pages, user === undefined, user?.id, user?.zone.id, user?.dorm?.id], 15000) // 누구인지 확인이 끝나면 로그인하지 않았어도 다시 불러옵니다.
 
+  const wide = useWide()
+  const row = useRef(null)
+  useEffect(() => { // 고른 탭이 화면 밖에 있으면 보이는 곳으로 옮깁니다.
+    const nav = row.current
+    const on = nav?.querySelector('[aria-pressed=true]')
+    if (on) nav.scrollTo({ left: on.offsetLeft - nav.offsetLeft - (nav.clientWidth - on.offsetWidth) / 2, behavior: 'smooth' })
+  }, [tab, user?.id, wide])
+
   const grid = useGlide(pots?.map((pot) => pot.id).join())
 
   const narrowed = area !== 'all' || status !== 'ALL' || tab !== 'ALL' // 검색어 말고도 걸러 낸 것이 있는지
   const filtered = area !== usualArea || status !== usual || sort !== 'LATEST'
-  const tabs = { ALL: '전체', ...KINDS, ...(user && { MINE: '내 팟' }) }
+  const own = user && { MINE: '내 팟' }
+  const tabs = wide ? { ALL: '전체', ...KINDS, ...own } : { ALL: '전체', ...own, ...KINDS } // 휴대폰에서는 탭을 옆으로 밀어 보므로 '내 팟'을 앞에 둡니다.
   return (
     <>
       <Hero />
@@ -100,7 +109,7 @@ function PotList({ user }) {
         <input type="search" placeholder="제목, 장소, 총대 이름으로 찾기" aria-label="팟 검색" enterKeyHint="search" maxLength="50" value={typed} onChange={(e) => setTyped(e.target.value)} />
       </form>
       <div className="filters">
-        <nav className="tabs" aria-label="팟 종류">
+        <nav className="tabs" aria-label="팟 종류" ref={row}>
           {Object.entries(tabs).map(([key, name]) => (
             <button key={key} type="button" aria-pressed={tab === key} onClick={() => set('tab', key === 'ALL' ? '' : key)}>{name}</button>
           ))}

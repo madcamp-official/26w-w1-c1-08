@@ -2,11 +2,12 @@ import { useState } from 'react'
 import { api } from '../api'
 import { HOLD_MINUTES, RETRY_HOURS } from '../config'
 import { dateTime, won } from '../format'
-import { useAction, useLoad } from '../hooks'
+import { useAction, useLoad, useWide } from '../hooks'
 import BankFields, { bankBody, checkBank, EMPTY_BANK } from './BankFields'
 import DaisoCart from './DaisoCart'
 import ItemPhoto from './ItemPhoto'
 import { Account } from './ManagePanel'
+import { itemsText } from './Mates'
 import { AskSplit, Hold } from './MyPanel'
 import { MyReceipt } from './Receipt'
 import { ConfirmButton, Field, LoadError, Stepper } from './ui'
@@ -72,8 +73,9 @@ function JoinBuy({ pot, reload }) {
       </div>}
       <div className="row"><span>합계</span><b className="big">{won(total)}</b></div>
       <form onSubmit={submit}>
-        <BankFields title="환불받을 계좌" note="총대에게만 보이고, 팟이 취소되거나 내가 빠지면 이 계좌로 돌려받아요." value={bank} errors={errors} onChange={(next) => { setBank(next); setErrors({}) }} />
-        <p className="sub">참여하기를 누르면 {HOLD_MINUTES}분 동안 자리를 맡아 드려요. 그 안에 입금하고 '입금 완료했어요'를 눌러 주세요.</p>
+        {/* 휴대폰에서는 상품이나 수량을 고른 뒤에 계좌 칸이 나옵니다. */}
+        <div className={`part ${total ? '' : 'only-pc'}`}><BankFields title="환불받을 계좌" note="총대에게만 보이고, 팟이 취소되거나 내가 빠지면 이 계좌로 돌려받아요." value={bank} errors={errors} onChange={(next) => { setBank(next); setErrors({}) }} />
+        <p className="sub">참여하기를 누르면 {HOLD_MINUTES}분 동안 자리를 맡아 드려요. 그 안에 입금하고 '입금 완료했어요'를 눌러 주세요.</p></div>
         <button className="go wide" disabled={busy || Boolean(wrong)}>{wrong ?? '참여하기'}</button>
       </form>
     </section>
@@ -84,16 +86,19 @@ const STAGE_TEXT = { ORDERING: '총대가 상품을 주문하고 있어요.', DO
 
 // 참여한 뒤의 모습입니다.
 function Mine({ pot, reload }) {
+  const wide = useWide()
   const { busy, run } = useAction(reload)
   const { me, stage } = pot
   const buy = pot.kind === 'BUY'
   const { amount, items, splitConsent, shippingStatus, shippingShare } = me
+  const short = items.length > 0 && !wide && me.status === 'holding' // 입금할 시간이 짧으므로 휴대폰에서는 계좌와 버튼이 바로 보이게 상품을 한 줄로 줄입니다.
   const open = stage === 'RECRUITING'
   const sent = ['paid', 'confirmed'].includes(me.status)
   return (
     <section className="box">
       <h2>내 참여</h2>
-      {items.length > 0 && (
+      {short && <p className="sub">{itemsText(items)}</p>}
+      {items.length > 0 && !short && (
         <div>
           {items.map((i) => (
             <div className="li" key={i.pdNo}>

@@ -1,11 +1,12 @@
 import { useState } from 'react'
 import { api } from '../api'
 import { won } from '../format'
-import { useAction } from '../hooks'
+import { useAction, useWide } from '../hooks'
 import { checkStock } from '../stock'
 import { useToast } from '../toast'
 import DaisoCart from './DaisoCart'
 import ItemPhoto from './ItemPhoto'
+import { MateList } from './Mates'
 import { Stepper } from './ui'
 
 // 다이소 팟에 담긴 상품을 상품별로 모아 총대에게 보여 줍니다. 총대가 담은 것도 여기에서 보고 고칩니다.
@@ -13,7 +14,8 @@ import { Stepper } from './ui'
 export default function Gathered({ pot, reload }) {
   const { busy, run } = useAction(reload)
   const toast = useToast()
-  const [onlyMine, setOnlyMine] = useState(false)
+  const wide = useWide()
+  const [picked, setPicked] = useState('all') // 볼 상품: 'all', 'mine', 휴대폰에서는 'people'(팟원별)도
   const [adding, setAdding] = useState(!pot.members.some((m) => m.items.length)) // 막 연 팟이면 바로 담을 수 있게 펼쳐 둡니다.
   const [checking, setChecking] = useState(false)
   const me = pot.me && !pot.me.left ? pot.me : null
@@ -30,7 +32,8 @@ export default function Gathered({ pot, reload }) {
   }
   const all = [...rows.values()]
   const mine = all.filter((r) => r.mine > 0)
-  const view = onlyMine && mine.length > 0 // 내 것을 모두 빼면 전체 목록으로 돌아갑니다.
+  const people = picked === 'people' && !wide
+  const view = picked === 'mine' && mine.length > 0 // 내 것을 모두 빼면 전체 목록으로 돌아갑니다.
   const list = view ? mine : all
   const total = (key) => all.reduce((sum, r) => sum + r.unitPrice * r[key], 0)
 
@@ -59,13 +62,14 @@ export default function Gathered({ pot, reload }) {
         <>
           <details className="fold">
             <summary><h2>모인 상품 {all.length}가지</h2><b>{won(total('confirmed') + total('waiting'))}</b></summary>
-            {mine.length > 0 && (
+            {(mine.length > 0 || !wide) && (
               <div className="ways" role="group" aria-label="볼 상품">
-                <button type="button" aria-pressed={!view} onClick={() => setOnlyMine(false)}>모두 {all.length}</button>
-                <button type="button" aria-pressed={view} onClick={() => setOnlyMine(true)}>내가 담은 것 {mine.length}</button>
+                <button type="button" aria-pressed={!view && !people} onClick={() => setPicked('all')}>모두 {all.length}</button>
+                {mine.length > 0 && <button type="button" aria-pressed={view} onClick={() => setPicked('mine')}>{wide ? '내가 담은 것' : '내 것'} {mine.length}</button>}
+                {!wide && <button type="button" aria-pressed={people} onClick={() => setPicked('people')}>팟원별</button>}
               </div>
             )}
-            <div>
+            {people ? <MateList pot={pot} /> : <div>
               {list.map((r) => (
                 <div className="li" key={r.pdNo}>
                   <span className="item"><ItemPhoto src={r.imageUrl} /><span>{r.name}<br /><small>{won(r.unitPrice)}{!view && r.waiting > 0 && ` · 확정 ${r.confirmed}개, 대기 ${r.waiting}개`}</small></span></span>
@@ -83,7 +87,7 @@ export default function Gathered({ pot, reload }) {
                   )}
                 </div>
               ))}
-            </div>
+            </div>}
           </details>
           <p className="say">
             입금 확인된 금액 <b>{won(total('confirmed'))}</b>{total('waiting') > 0 && <>, 대기 중인 금액 <b>{won(total('waiting'))}</b></>}

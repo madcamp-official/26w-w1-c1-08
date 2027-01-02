@@ -86,6 +86,6 @@ export default function CaptureInput({ onItems, potId, ...props }) {
   }
   return (
     <CaptureDrop label="장바구니 캡처를 여기에 올려요" steps={STEPS} work={work} onDone={onItems} {...props}
-      hint="사진을 끌어다 놓거나 Ctrl+V로 붙여 넣어도 되고, 여러 장도 돼요. 이름과 주소는 안 보이게 잘라 주세요." />
+      hint={<><span className="only-pc">사진을 끌어다 놓거나 Ctrl+V로 붙여 넣어도 되고, </span>여러 장도 돼요. 이름과 주소는 안 보이게 잘라 주세요.</>} />
   )
 }
