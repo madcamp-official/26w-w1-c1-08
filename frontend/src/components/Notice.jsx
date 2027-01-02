@@ -1,16 +1,16 @@
 import { dateTime } from '../format'
 import { scopeName } from './PotCard'
 
-const CANCEL_TEXT = { DEADLINE: '모집 시간이 지나 자동으로 취소됐어요.', NO_ANSWER: '총대가 시간 안에 응답하지 않아 팟이 무산됐어요.', HOST: '총대가 팟을 취소했어요.', SHORTFALL: '3만 원이 모이지 않아 공구가 무산됐어요.', SPLIT: '배송비를 나눌 사람이 없어 공구가 무산됐어요.' }
+const CANCEL_TEXT = { DEADLINE: '모집 시간이 지나 자동으로 취소됐어요.', NO_ANSWER: '총대가 시간 안에 응답하지 않아 팟이 취소됐어요.', HOST: '총대가 팟을 취소했어요.', SHORTFALL: '3만 원이 모이지 않아 팟이 취소됐어요.', SPLIT: '배송비를 나눌 사람이 없어 팟이 취소됐어요.' }
 
 // 지금 이 팟에서 알아야 할 것을 [제목, 설명, 참여를 막는 이유인지]로 돌려줍니다. 알릴 것이 없으면 null입니다.
 // 이유가 여러 개면 먼저 걸리는 하나만 보여 줍니다.
 export function noticeOf(pot, user) {
   const inside = pot.isHost || (pot.me && !pot.me.left)
   if (pot.stage === 'CANCELED') return ['취소된 팟이에요', CANCEL_TEXT[pot.cancelReason], !inside]
-  if (pot.stage === 'REFUNDING') return ['무산된 팟이에요', `${CANCEL_TEXT[pot.cancelReason]} 총대가 환불하는 중이에요. 환불이 모두 끝나면 취소로 바뀌어요.`, !inside]
+  if (pot.stage === 'REFUNDING') return ['취소하고 있는 팟이에요', `${CANCEL_TEXT[pot.cancelReason]} 총대가 환불하는 중이에요. 환불이 모두 끝나면 상태가 취소로 바뀌어요.`, !inside]
   if (pot.stage === 'DECIDING') {
-    return pot.isHost ? null : ['모집이 마감됐어요', `총대가 진행하기를 기다리고 있어요. ${dateTime(pot.decideUntil)}까지 응답이 없으면 팟이 무산${pot.kind === 'BUY' ? '되고, 보낸 돈은 총대가 환불해요' : '돼요'}.`, !inside]
+    return pot.isHost ? null : ['모집이 마감됐어요', `총대가 진행하거나 모집 기간을 연장하기를 기다리고 있어요. ${dateTime(pot.decideUntil)}까지 응답이 없으면 팟이 취소${pot.kind === 'BUY' ? '되고, 보낸 돈은 총대가 환불해요' : '돼요'}.`, !inside]
   }
   if (pot.stage !== 'RECRUITING') {
     if (inside) return null

@@ -11,10 +11,11 @@ import MyPanel from '../components/MyPanel'
 import Notice, { noticeOf } from '../components/Notice'
 import Parcel from '../components/Parcel'
 import { Gallery } from '../components/Photos'
+import People from '../components/People'
 import PotTabs, { usePotTab } from '../components/PotTabs'
 import { Progress, scopeName, Seats, StageTag } from '../components/PotCard'
 import TalkPanel from '../components/TalkPanel'
-import { LoadError, Person } from '../components/ui'
+import { LoadError } from '../components/ui'
 
 export default function PotDetail() {
   const { id } = useParams()
@@ -66,7 +67,7 @@ function PotInfo({ pot, onJoin, children }) {
       {pot.kind === 'BUY' && (
         <div className="box soft">
           <Progress pot={pot} />
-          {pot.buyType === 'DAISO' && ['RECRUITING', 'DECIDING'].includes(pot.stage) && <small>3만 원이 안 되면 총대가 배송비({won(SHIPPING_FEE)})를 어떻게 할지, 공구를 무산할지 정해요.</small>}
+          {pot.buyType === 'DAISO' && ['RECRUITING', 'DECIDING'].includes(pot.stage) && <small>3만 원이 안 되면 총대가 배송비({won(SHIPPING_FEE)})를 어떻게 할지, 모집 기간을 연장할지 정해요.</small>}
         </div>
       )}
       {pot.description && <p className="pre">{pot.description}</p>}
@@ -85,7 +86,7 @@ function PotInfo({ pot, onJoin, children }) {
           <><dt>인원</dt><dd><Seats pot={pot} /></dd></>
         )}
       </dl>
-      <div className="row l wrapr">{pot.members.map((m) => <Person key={m.id} name={m.user.nickname} />)}</div>
+      <People pot={pot} />
       {onJoin && <button type="button" className="go wide only-phone" onClick={onJoin}>{pot.isHost ? '내 몫 담기' : '참여하기'}</button>}
     </div>
   )

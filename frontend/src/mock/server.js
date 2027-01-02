@@ -1,8 +1,8 @@
 // 백엔드가 준비되기 전까지 쓰는 가짜 API입니다. 데이터는 이 브라우저의 localStorage에만 저장됩니다.
 // 규칙은 명세서와 같으므로, 진짜 백엔드를 만들 때 참고용으로 써도 됩니다.
-import { COURIERS, TRACK_HOURS, FREE_SHIPPING, SHIPPING_FEE, SPLIT_HOURS, WAIT_HOURS, REOPEN_HOURS, LIMIT_HOURS, PAGE_SIZE, KINDS, STATUSES, EMAIL_DOMAIN, VERIFY_EMAIL, HOLD_MINUTES, MAX_PHOTOS } from '../config'
+import { COURIERS, TRACK_HOURS, FREE_SHIPPING, SHIPPING_FEE, SPLIT_HOURS, WAIT_HOURS, REOPEN_HOURS, LIMIT_HOURS, TOTAL_HOURS, DEFAULT_HOURS, PROFILE_LOCK_DAYS, MAX_FLOOR, PAGE_SIZE, KINDS, STATUSES, EMAIL_DOMAIN, VERIFY_EMAIL, HOLD_MINUTES, MAX_PHOTOS } from '../config'
 import { toZones } from '../dorms'
-import { dateTime, pricePerPiece, safeUrl, won } from '../format'
+import { dateOnly, dateTime, duration, pricePerPiece, safeUrl, won } from '../format'
 import { seed, CATALOG } from './seed'
 
 const KEY = 'dorm-pot-mock-1'
@@ -32,6 +32,7 @@ export function trialLogin(id) {
 }
 export function trialReset() {
   db = seed()
+  dormsLoading = null // 처음으로 돌린 뒤에도 팀 DB의 목록을 다시 읽습니다.
   save()
 }
 
@@ -76,6 +77,11 @@ function seatsOf(pot) {
 }
 const isFull = (pot) =>
   pot.buyType === 'SINGLE' ? sum(membersOf(pot), quantityOf) >= pot.goalQuantity : membersOf(pot).length >= pot.maxMembers
+
+// 지금까지 정한 모집 기간(분). 연장하면 늘어나고, 총대의 응답을 기다린 시간은 넣지 않습니다. 이 값이 생기기 전에 만든 팟은 기본값으로 봅니다.
+const recruitOf = (pot) => pot.recruitMinutes ?? DEFAULT_HOURS[pot.kind] * 60
+// 더 연장할 수 있는 시간(시간 단위). 1시간이 안 되는 나머지는 버립니다.
+const extendLeft = (pot) => Math.max(0, Math.floor((TOTAL_HOURS[pot.kind] * 60 - recruitOf(pot)) / 60))
 
 // 캡처 서버가 켜져 있으면 진짜 배송 상태를 읽습니다. 꺼져 있으면 예시이고, 송장번호가 6으로 끝나면 배달 완료입니다.
 async function readTracking(code, trackingNo) {
@@ -123,7 +129,15 @@ function whole(value, min, max, label) {
 /* ── 응답 모양 만들기 ── */
 function showUser(u) {
   const dorm = dormOf(u.dormId)
-  return { id: u.id, email: u.email, nickname: u.nickname, dorm: { id: dorm.id, name: dorm.name }, zone: zoneOf(dorm.zoneId) }
+  return {
+    id: u.id, email: u.email, nickname: u.nickname, dorm: { id: dorm.id, name: dorm.name }, zone: zoneOf(dorm.zoneId), floor: u.floor ?? null,
+    nicknameLockedUntil: lockedUntil(u.nicknameChangedAt), dormLockedUntil: lockedUntil(u.dormChangedAt), // 지금 바꿀 수 있으면 null
+  }
+}
+// 마지막으로 바꾼 때부터 PROFILE_LOCK_DAYS가 지나야 다시 바꿀 수 있습니다. 가입할 때 정한 것은 바꾼 것으로 세지 않습니다.
+function lockedUntil(changedAt) {
+  const until = changedAt && new Date(changedAt).getTime() + PROFILE_LOCK_DAYS * 86400000
+  return until > Date.now() ? new Date(until).toISOString() : null
 }
 function showMember(m, pot, viewer) {
   const out = { id: m.id, user: brief(m.userId) }
@@ -152,7 +166,7 @@ function showPot(pot, viewer) {
   const members = membersOf(pot)
   const mine = viewer && (membersOf(pot).find((m) => m.userId === viewer.id) ?? everMembersOf(pot).findLast((m) => m.userId === viewer.id))
   const isHost = viewer?.id === pot.hostId
-  const { hostId, zoneId, dormId, bankAccount, courier = null, trackingNo = null, tracking = null, ...rest } = pot
+  const { hostId, zoneId, dormId, bankAccount, recruitMinutes: _, courier = null, trackingNo = null, tracking = null, ...rest } = pot
   const inside = isHost || Boolean(mine && !mine.left)
   return {
     ...rest,
@@ -168,6 +182,7 @@ function showPot(pot, viewer) {
     totalAmount: sum(members, amountOf),
     isFull: isFull(pot),
     isHost,
+    ...(isHost && { recruitMinutes: recruitOf(pot), extendLeft: extendLeft(pot) }), // 총대가 보는 모집 기간
     inScope: viewer ? inScope(pot, viewer) : null,
     me: mine ? showMember(mine, pot, viewer) : null,
     ...(inside && { courier, trackingNo, tracking }), // 송장은 참여자와 총대에게만
@@ -190,10 +205,11 @@ function expirePots() {
       const seats = seatsOf(pot)
       const late = new Date(pot.deadlineAt) < Date.now()
       const filled = isFull(pot) && !seats.waiting && !pot.reopened // 다시 모집할 때는 빠질 시간을 주려고 자리가 차 있어도 기다립니다.
-      if (late && !membersOf(pot).some((m) => m.userId !== pot.hostId)) cancelPot(pot, 'DEADLINE', '모집 시간이 지나 팟이 취소됐어요.', true)
+      // 아무도 없이 끝났을 때, 더 연장할 수 있으면 총대에게 물어보고 없으면 바로 취소합니다.
+      if (late && !extendLeft(pot) && !membersOf(pot).some((m) => m.userId !== pot.hostId)) cancelPot(pot, 'DEADLINE', '모집 시간이 지나 팟이 취소됐어요.', true)
       else if (late || filled) startWaiting(pot, late ? pot.deadlineAt : Date.now())
     }
-    if (pot.stage === 'DECIDING' && new Date(pot.decideUntil) < Date.now()) cancelPot(pot, 'NO_ANSWER', '총대가 시간 안에 응답하지 않아 팟이 무산됐어요.', true)
+    if (pot.stage === 'DECIDING' && new Date(pot.decideUntil) < Date.now()) cancelPot(pot, 'NO_ANSWER', '총대가 시간 안에 응답하지 않아 팟이 취소됐어요.', true)
     if (pot.stage === 'ORDERING' && pot.splitUntil && new Date(pot.splitUntil) < Date.now()) {
       for (const m of membersOf(pot).filter((m) => m.splitConsent === 'PENDING')) dropOut(pot, m, '시간 안에 대답하지 않아 팟에서 빠졌어요. 상품값은 총대가 환불해 드려요.')
       settleSplit(pot)
@@ -203,8 +219,8 @@ function expirePots() {
 // 모집이 끝나면 마감이 시작되고, 정해진 시간 동안 총대의 응답을 기다립니다.
 function startWaiting(pot, from) {
   Object.assign(pot, { stage: 'DECIDING', decideUntil: new Date(new Date(from).getTime() + WAIT_HOURS[pot.kind] * 3600000).toISOString() })
-  notify(pot, [pot.hostId], 'DECIDE', `모집이 마감됐어요. ${dateTime(pot.decideUntil)}까지 팟을 진행해 주세요.`)
-  notify(pot, membersOf(pot).map((m) => m.userId), 'CLOSED', '모집이 마감됐어요. 총대가 곧 진행해요.', pot.hostId)
+  notify(pot, [pot.hostId], 'DECIDE', `모집이 마감됐어요. ${dateTime(pot.decideUntil)}까지 팟을 진행하거나 기간을 연장해 주세요.`)
+  notify(pot, membersOf(pot).map((m) => m.userId), 'CLOSED', '모집이 마감됐어요. 총대가 진행할지, 기간을 연장할지 곧 정해요.', pot.hostId)
 }
 // 배송비를 나누지 않는 사람을 팟에서 뺍니다. 환불해야 하므로 기록은 남깁니다.
 function dropOut(pot, member, message) {
@@ -218,7 +234,7 @@ function settleSplit(pot) {
   if (members.some((m) => m.splitConsent === 'PENDING')) return
   pot.splitUntil = null
   if (!members.length) { // 총대도 담은 것이 없고 아무도 동의하지 않았습니다.
-    return cancelPot(pot, 'SPLIT', '배송비를 나눌 사람이 없어 공구가 무산됐어요.', true)
+    return cancelPot(pot, 'SPLIT', '배송비를 나눌 사람이 없어 팟이 취소됐어요.', true)
   }
   const share = Math.ceil(SHIPPING_FEE / members.length)
   for (const m of members) Object.assign(m, { shippingShare: share, shippingStatus: m.userId === pot.hostId ? 'CONFIRMED' : 'UNPAID' })
@@ -320,21 +336,25 @@ async function hashPassword(email, password) {
   return btoa(String.fromCharCode(...new Uint8Array(bits)))
 }
 
-// 권역과 기숙사는 팀 DB의 목록을 씁니다. 백엔드에 연결되지 않으면 예시 목록을 그대로 씁니다.
-let dormsLoaded = false
-async function loadDorms() {
-  if (dormsLoaded) return
-  const zones = toZones(await fetch('/api/dorms', { signal: AbortSignal.timeout(5000) }).then((r) => (r.ok ? r.json() : null)).catch(() => null))
+// 권역과 기숙사는 팀 DB의 목록을 씁니다. 백엔드에 연결되지 않으면 예시 데이터에 든 같은 목록을 씁니다.
+let dormsLoading = null
+const loadDorms = () => (dormsLoading ??= fetchDorms())
+async function fetchDorms() {
+  const data = await fetch('/api/dorms', { signal: AbortSignal.timeout(5000) }).then((r) => (r.ok ? r.json() : null)).catch(() => null)
+  // 옛 백엔드의 배열에는 학교 이름이 없어 다른 학교 기숙사를 걸러 낼 수 없으므로 쓰지 않습니다.
+  const zones = Array.isArray(data) ? [] : toZones(data)
   if (!zones.some((z) => z.dorms?.length)) {
-    console.warn('백엔드에서 기숙사 목록을 읽지 못해 예시 목록을 보여 줍니다.')
+    console.warn('백엔드에서 우리 학교 기숙사 목록을 읽지 못해 예시 데이터의 목록을 보여 줍니다.')
+    dormsLoading = null // 다음에 다시 읽습니다.
     return
   }
-  dormsLoaded = true
   // 예시 데이터가 쓰는 곳은 지우지 않고 목록에서만 감춥니다.
   const merge = (fresh, old) => [...fresh, ...old.filter((o) => !fresh.some((f) => f.id === o.id)).map((o) => ({ ...o, example: true }))]
   db.zones = merge(zones.map(({ id, name }) => ({ id, name })), db.zones)
   db.dorms = merge(zones.flatMap((z) => z.dorms.map(({ id, name }) => ({ id, name, zoneId: z.id }))), db.dorms)
 }
+
+loadDorms() // 사이트를 열 때 미리 읽어 둡니다.
 
 /* ── 주소별 동작: [방식, 주소, 함수] ── */
 const routes = [
@@ -347,7 +367,7 @@ const routes = [
     if (VERIFY_EMAIL && body.code !== '123456') throw invalid('인증번호가 맞지 않아요.')
     if (String(body.password ?? '').length < 8) throw invalid('비밀번호는 8자 이상으로 정해 주세요.')
     const passwordHash = await hashPassword(email, body.password)
-    const user = { id: nextId(), email, passwordHash, nickname: checkNickname(body.nickname), dormId: checkDorm(body.dormId) }
+    const user = { id: nextId(), email, passwordHash, nickname: checkNickname(body.nickname), dormId: checkDorm(body.dormId), floor: whole(body.floor, 1, MAX_FLOOR, '층') }
     db.users.push(user)
     db.sessionUserId = user.id
     return [201, showUser(user)]
@@ -366,7 +386,8 @@ const routes = [
     return [204]
   }],
   ['GET', '/api/dorms', async () => {
-    await loadDorms()
+    // 백엔드가 쉬다가 깨어나면 몇 초 걸립니다. 0.3초만 기다리고, 늦으면 가지고 있는 목록을 먼저 보여 줍니다.
+    await Promise.race([loadDorms(), new Promise((r) => setTimeout(r, 300))])
     return [200, db.zones.filter((z) => !z.example).map(({ id, name }) => ({ id, name, dorms: db.dorms.filter((d) => d.zoneId === id && !d.example).map(({ id, name }) => ({ id, name })) }))]
   }],
   ['GET', '/api/me', () => [200, showUser(needLogin())]],
@@ -374,7 +395,15 @@ const routes = [
     const user = needLogin()
     const nickname = checkNickname(body.nickname, user.id)
     const dormId = checkDorm(body.dormId)
-    Object.assign(user, { nickname, dormId })
+    const floor = whole(body.floor, 1, MAX_FLOOR, '층') // 층은 언제든 바꿀 수 있습니다.
+    const now = new Date().toISOString()
+    const change = (name, value, label) => {
+      if (user[name] === value) return {}
+      const until = lockedUntil(user[`${name === 'dormId' ? 'dorm' : name}ChangedAt`])
+      if (until) throw new Fail(409, 'CHANGE_LOCKED', `${label} ${dateOnly(until)}부터 다시 바꿀 수 있어요.`)
+      return { [name]: value, [`${name === 'dormId' ? 'dorm' : name}ChangedAt`]: now }
+    }
+    Object.assign(user, { ...change('nickname', nickname, '닉네임은'), ...change('dormId', dormId, '기숙사는'), floor })
     return [200, showUser(user)]
   }],
 
@@ -405,8 +434,8 @@ const routes = [
     const limit = Date.now() + LIMIT_HOURS[body.kind] * 3600000 + 60000
     if (!(deadline > Date.now() && deadline <= limit)) throw invalid('모집 마감 시간을 다시 확인해 주세요.')
     if (single && !safeUrl(body.link)) throw invalid('상품 링크는 https://로 시작해야 해요.')
-    // 공동구매는 권역, 세탁은 기숙사로 고정하고 나머지는 고른 대로 합니다.
-    const dormOnly = body.kind === 'WASH' || (!buy && body.scope === 'DORM')
+    // 세탁은 기숙사로 고정하고 나머지는 권역 전체와 내 기숙사 중에 고른 대로 합니다.
+    const dormOnly = body.kind === 'WASH' || body.scope === 'DORM'
     const pot = {
       id: nextId(),
       hostId: user.id,
@@ -418,6 +447,7 @@ const routes = [
       dormId: dormOnly ? user.dormId : null,
       place: text(body.place, 40, '만날 장소'),
       deadlineAt: new Date(deadline).toISOString(),
+      recruitMinutes: Math.min(LIMIT_HOURS[body.kind] * 60, Math.round((deadline - Date.now()) / 60000)), // 연장하면 늘어납니다.
       maxMembers: single ? null : whole(body.maxMembers, 2, 30, '최대 인원'),
       stage: 'RECRUITING',
       cancelReason: null,
@@ -444,6 +474,21 @@ const routes = [
     const pot = findPot(id)
     const viewer = session()
     return [200, { ...showPot(pot, viewer), members: membersOf(pot).map((m) => showMember(m, pot, viewer)) }]
+  }],
+  // 같은 팟 사람의 정보입니다. 층은 개인정보라 팟 상세에 넣지 않고, 볼 수 있는 사람에게만 따로 줍니다.
+  // 총대는 모두를, 참여자는 총대를, 확정된 참여자는 팟원까지 볼 수 있습니다.
+  ['GET', '/api/pots/:id/people/:userId', ({ id, userId }) => {
+    const viewer = needLogin()
+    const pot = findPot(id)
+    const target = userOf(Number(userId))
+    const isHost = target?.id === pot.hostId
+    if (!target || (!isHost && !membersOf(pot).some((m) => m.userId === target.id))) throw new Fail(404, 'NOT_FOUND', '이 팟에 없는 사람이에요.')
+    const mine = membersOf(pot).find((m) => m.userId === viewer.id)
+    if (viewer.id !== target.id && viewer.id !== pot.hostId && !(mine && (isHost || mine.paymentStatus === 'CONFIRMED'))) {
+      throw forbidden(mine ? '입금이 확인되면 팟원 정보를 볼 수 있어요.' : '팟에 참여한 사람만 볼 수 있어요.')
+    }
+    const { nickname, dorm, zone, floor } = showUser(target)
+    return [200, { id: target.id, nickname, dorm, zone, floor, isHost }]
   }],
   // 체험 모드에서는 사진을 읽지 않고 예시를 돌려줍니다.
   ['POST', '/api/products/capture', ({ body }) => {
@@ -528,7 +573,7 @@ const routes = [
     const { user, pot, member } = myMember(id)
     if (pot.stage !== 'RECRUITING') throw wrongStage()
     if (pot.kind !== 'BUY' && pot.hostId === user.id) throw forbidden('총대는 팟을 취소해 주세요.')
-    if (member.mayLeave && pot.hostId !== user.id) {
+    if (member.mayLeave && pot.hostId !== user.id && member.paymentStatus !== 'UNPAID') {
       Object.assign(member, { left: true, leftReason: 'SELF' })
       notify(pot, [pot.hostId], 'LEFT', `${user.nickname} 님이 팟에서 빠졌어요. 상품값을 환불해 주세요.`, user.id)
       return [204]
@@ -584,7 +629,9 @@ const routes = [
     const gone = body.items.map(({ pdNo, left }) => ({ pdNo, left: whole(left ?? 0, 0, 999, '남은 수량') }))
     if (!gone.every((g) => members.some((m) => m.items.some((i) => i.pdNo === g.pdNo)))) throw new Fail(404, 'NOT_FOUND', '상품을 찾을 수 없어요.')
     const deadline = Math.max(new Date(pot.deadlineAt).getTime(), Date.now() + REOPEN_HOURS * 3600000)
-    Object.assign(pot, { stage: 'RECRUITING', reopened: true, decideUntil: null, deadlineAt: new Date(deadline).toISOString() })
+    // 품절 재모집은 참여자가 빠질 시간이 필요해서 총 기간을 다 썼어도 할 수 있습니다. 늘어난 만큼은 모집 기간에 더합니다.
+    const added = Math.round((deadline - Math.max(new Date(pot.deadlineAt).getTime(), Date.now())) / 60000)
+    Object.assign(pot, { stage: 'RECRUITING', reopened: true, decideUntil: null, deadlineAt: new Date(deadline).toISOString(), recruitMinutes: recruitOf(pot) + added })
     for (const m of members) {
       const cuts = []
       for (const g of gone) {
@@ -612,7 +659,26 @@ const routes = [
     }
     return [200, showPot(pot, user)]
   }],
-  // 다이소 팟이 3만 원이 안 될 때 총대가 배송비 나누기, 혼자 내기, 공구 무산 중에 고릅니다.
+  // 모집 기간을 연장합니다. 횟수 제한은 없고, 처음 기간까지 모두 더해 TOTAL_HOURS를 넘을 수 없습니다.
+  // 마감된 팟은 지금부터, 아직 모집 중인 팟은 정해 둔 마감 시간부터 늘어납니다.
+  ['POST', '/api/pots/:id/extend', ({ id, body }) => {
+    const { user, pot } = hostPot(id)
+    if (!['RECRUITING', 'DECIDING'].includes(pot.stage)) throw wrongStage()
+    if (isFull(pot)) throw new Fail(409, 'POT_FULL', '자리가 모두 차서 연장해도 더 참여할 수 없어요.')
+    const left = extendLeft(pot)
+    if (!left) throw new Fail(409, 'EXTEND_LIMIT', `최대 ${duration(TOTAL_HOURS[pot.kind] * 60)}을 모두 써서 더 연장할 수 없어요.`)
+    const hours = Number(body.hours)
+    if (!Number.isInteger(hours) || hours < 1 || hours > left) throw invalid(`${duration(left * 60)}까지만 더 연장할 수 있어요.`)
+    const from = Math.max(new Date(pot.deadlineAt).getTime(), Date.now())
+    Object.assign(pot, { stage: 'RECRUITING', decideUntil: null, deadlineAt: new Date(from + hours * 3600000).toISOString(), recruitMinutes: recruitOf(pot) + hours * 60 })
+    for (const m of membersOf(pot)) {
+      if (pot.kind === 'BUY') m.mayLeave = true // 처음 약속보다 길어졌으므로, 입금한 사람도 환불받고 빠질 수 있습니다.
+      const out = pot.kind === 'BUY' && m.paymentStatus !== 'UNPAID' ? ' 원하지 않으면 그 전에 환불받고 빠질 수 있어요.' : ''
+      notify(pot, [m.userId], 'EXTENDED', `총대가 모집 기간을 ${duration(hours * 60)} 연장했어요. ${dateTime(pot.deadlineAt)}에 마감돼요.${out}`, user.id)
+    }
+    return [200, showPot(pot, user)]
+  }],
+  // 다이소 팟이 3만 원이 안 될 때 총대가 배송비 나누기, 혼자 내기 중에 고릅니다. 기간 연장은 위의 extend, 그만두기는 cancel을 씁니다.
   ['POST', '/api/pots/:id/shortfall', ({ id, body }) => {
     const { user, pot } = hostPot(id)
     if (pot.buyType !== 'DAISO' || !['RECRUITING', 'DECIDING'].includes(pot.stage)) throw wrongStage()
@@ -621,10 +687,6 @@ const routes = [
       const t = new Date(value).getTime()
       if (!(t > Date.now() && t <= Date.now() + hours * 3600000 + 60000)) throw invalid(`${label}을 다시 확인해 주세요.`)
       return new Date(t).toISOString()
-    }
-    if (body.decision === 'cancel') {
-      cancelPot(pot, 'SHORTFALL', '3만 원이 모이지 않아 공구가 무산됐어요.')
-      return [200, showPot(pot, user)]
     }
     if (!['split', 'host'].includes(body.decision)) throw invalid('어떻게 할지 골라 주세요.')
     const members = readyMembers(pot)
@@ -785,7 +847,7 @@ function readyMembers(pot) {
 }
 const isOver = (pot) => ['REFUNDING', 'CANCELED'].includes(pot.stage)
 const refundsDone = (pot) => refundList(pot).every((r) => r.refundedAt)
-// 팟을 무산시킵니다. 환불할 사람이 있으면 마감(REFUNDING)으로 두고, 환불이 모두 끝나면 취소로 바꿉니다.
+// 팟을 취소합니다. 환불할 사람이 있으면 마감(REFUNDING)으로 두고, 환불이 모두 끝나면 취소로 바꿉니다.
 // tellHost: 총대가 직접 누른 것이 아니면 총대에게도 알립니다.
 function cancelPot(pot, cancelReason, message, tellHost = false) {
   Object.assign(pot, { stage: 'REFUNDING', cancelReason, decideUntil: null, splitUntil: null })
@@ -798,13 +860,13 @@ function cancelPot(pot, cancelReason, message, tellHost = false) {
   notify(pot, refunds.filter(stillIn), 'CANCELED', `${message} 보낸 돈은 총대가 환불해 드려요.`, pot.hostId)
   notify(pot, others, 'CANCELED', message, pot.hostId)
 }
-// 총대가 돌려줘야 하는 돈 전부입니다. 무산되거나 빠진 사람은 보낸 돈 전부, 나머지는 품절로 빠진 상품값만입니다.
+// 총대가 돌려줘야 하는 돈 전부입니다. 취소되거나 빠진 사람은 보낸 돈 전부, 나머지는 품절로 빠진 상품값만입니다.
 function owedTo(pot, m) {
   if (pot.kind !== 'BUY' || m.userId === pot.hostId || m.paymentStatus === 'UNPAID') return 0
   const shipping = ['REPORTED', 'CONFIRMED'].includes(m.shippingStatus) ? m.shippingShare : 0
   return cutAmount(m) + (m.left || isOver(pot) ? amountOf(m) + shipping : 0)
 }
-// 품절 상품값을 먼저 환불한 뒤 팟이 무산될 수 있어, 이미 돌려준 금액(refundedTotal)을 뺍니다.
+// 품절 상품값을 먼저 환불한 뒤 팟이 취소될 수 있어, 이미 돌려준 금액(refundedTotal)을 뺍니다.
 const dueTo = (pot, m) => owedTo(pot, m) - (m.refundedTotal ?? (m.refundedAt ? owedTo(pot, m) : 0))
 function refundList(pot) {
   return everMembersOf(pot).filter((m) => owedTo(pot, m) > 0).map((m) => {
