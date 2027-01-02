@@ -10,7 +10,7 @@ import potMembersRouter from './routes/potMembers.js'
 import potHostRouter from './routes/potHost.js'
 import potRefundsRouter from './routes/potRefunds.js'
 import potShippingRouter from './routes/potShipping.js'
-
+import potCommentsRouter from './routes/potComments.js'
 
 const app = express()        // 서버 앱 만들기
 app.use(express.json({ limit: '1mb' }))      // 요청에 담긴 JSON을 읽을 수 있게 하기
@@ -56,6 +56,7 @@ app.use('/api/pots', potMembersRouter)
 app.use('/api/pots', potHostRouter)
 app.use('/api/pots', potRefundsRouter)
 app.use('/api/pots', potShippingRouter)
+app.use('/api/pots', potCommentsRouter)
 
 
 //  공통 에러처리
