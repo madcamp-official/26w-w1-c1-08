@@ -90,8 +90,11 @@ CREATE TABLE pots (
   deadline       TIMESTAMPTZ NOT NULL,
   max_members    INT CHECK (max_members >= 2),
   status         VARCHAR(12) NOT NULL DEFAULT 'recruiting'
-                 CHECK (status IN ('recruiting', 'waiting', 'ordering', 'shipping', 'ongoing', 'done', 'canceled')),
-  waiting_since  TIMESTAMPTZ,
+                 CHECK (status IN ('recruiting', 'waiting', 'ordering', 'shipping', 'ongoing', 'done', 'refunding', 'canceled')),
+  decide_until   TIMESTAMPTZ,  -- 총대가 이때까지 정해야 함
+  cancel_reason  VARCHAR(20)
+                 CONSTRAINT pots_cancel_reason_check CHECK (cancel_reason IN ('host', 'deadline', 'no_answer')),
+  recruit_minutes INT NOT NULL, -- 연장까지 더한 모집 기간(분)
   bank_id        INT REFERENCES banks(id), -- 목록에서 고른 은행
   bank_name      VARCHAR(30),              -- '기타'를 골라 직접 적은 은행
   account_number VARCHAR(40),
@@ -135,12 +138,37 @@ CREATE TABLE pot_members (
                  CHECK (status IN ('holding', 'paid', 'requested', 'confirmed', 'rejected', 'left')),
   held_until     TIMESTAMPTZ,
   depositor_name VARCHAR(30),
+  refund_bank_id   INT REFERENCES banks(id), -- 환불받을 계좌. 환불이 끝나면 지움
+  refund_bank_name VARCHAR(30),
+  refund_number    VARCHAR(40),
+  refund_holder    VARCHAR(30),
   created_at     TIMESTAMPTZ NOT NULL DEFAULT now(),
 
   UNIQUE (pot_id, user_id),
-  CHECK (status <> 'paid' OR depositor_name IS NOT NULL)
+  CHECK (status <> 'paid' OR depositor_name IS NOT NULL),
+  CONSTRAINT pot_members_refund_number_digits CHECK (refund_number ~ '^[0-9]{10,16}$'),
+  CONSTRAINT pot_members_refund_holder_korean CHECK (refund_holder ~ '^[가-힣]{2,20}$'),
+  CONSTRAINT pot_members_refund_all_or_none CHECK (
+    num_nonnulls(refund_bank_id, refund_bank_name) <= 1
+    AND num_nonnulls(refund_bank_id, refund_bank_name, refund_number, refund_holder) IN (0, 3)
+  )
 );
 ALTER TABLE pot_members ENABLE ROW LEVEL SECURITY;
+
+CREATE TABLE refunds (
+  id                SERIAL PRIMARY KEY,
+  pot_id            INT NOT NULL REFERENCES pots(id) ON DELETE CASCADE,
+  member_id         INT NOT NULL REFERENCES pot_members(id) ON DELETE CASCADE,
+  amount            INT NOT NULL CHECK (amount > 0),
+  deposit_confirmed BOOLEAN NOT NULL, -- 총대가 입금을 확인했던 사람인지
+  status            VARCHAR(10) NOT NULL DEFAULT 'pending'
+                    CHECK (status IN ('pending', 'sent', 'received')),
+  sent_at           TIMESTAMPTZ,
+  received_at       TIMESTAMPTZ,
+  created_at        TIMESTAMPTZ NOT NULL DEFAULT now()
+);
+CREATE INDEX idx_refunds_pot ON refunds(pot_id);
+ALTER TABLE refunds ENABLE ROW LEVEL SECURITY;
 
 ALTER TABLE pots ADD COLUMN photo_paths TEXT[] NOT NULL DEFAULT '{}';
 

@@ -1,6 +1,7 @@
 import { pool } from './db.js'
 import { NOT_EXPIRED } from './members.js'
 import { photoUrl } from './photos.js'
+import { extendHours } from './potRules.js'
 
 const PAGE_SIZE = 20
 
@@ -8,7 +9,8 @@ const PAGE_SIZE = 20
 const COLUMNS = `
   p.id, p.category, p.title, p.description, p.scope, p.status, p.deadline,
   p.meet_place AS "meetPlace", p.max_members AS "maxMembers", p.created_at AS "createdAt",
-  p.photo_paths AS "photoPaths",
+  p.photo_paths AS "photoPaths", p.decide_until AS "decideUntil",
+  p.cancel_reason AS "cancelReason", p.recruit_minutes AS "recruitMinutes",
   u.id AS "ownerId", u.nickname AS "ownerNickname",
   d.id AS "dormId", d.name AS "dormName",
   z.id AS "zoneId", z.name AS "zoneName",
@@ -48,7 +50,7 @@ export const CATEGORY_FILTERS = {
 export const STATUS_FILTERS = {
   all: 'TRUE',
   recruiting: IS_OPEN,
-  closed: `(p.status IN ('recruiting', 'waiting', 'ordering', 'shipping', 'ongoing') AND NOT ${IS_OPEN})`,
+  closed: `(p.status IN ('recruiting', 'waiting', 'ordering', 'shipping', 'ongoing', 'refunding') AND NOT ${IS_OPEN})`,
   done: `p.status = 'done'`,
   canceled: `p.status = 'canceled'`,
 }
@@ -57,9 +59,9 @@ export const SORTS = {
   deadline: `${IS_OPEN} DESC, p.deadline, p.id DESC`,
 }
 
-// 사진 위치를 주소로 바꾸기
+// 사진 위치를 주소로 바꾸고, 더 연장할 수 있는 시간 붙이기
 function toPot({ photoPaths, ...pot }) {
-  return { ...pot, photos: photoPaths.map(photoUrl) }
+  return { ...pot, photos: photoPaths.map(photoUrl), extendHours: extendHours(pot) }
 }
 
 export async function findPot(id, db = pool) {

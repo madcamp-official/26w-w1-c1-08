@@ -1,24 +1,15 @@
 import { Router } from 'express'
+import { checkAccount, readAccount } from '../accounts.js'
 import { findMember, findMembers } from '../members.js'
 import { loadPot } from '../middleware/loadPot.js'
 import { requireAuth } from '../middleware/requireAuth.js'
 import { text } from '../potInput.js'
 import { withPotLock } from '../potLock.js'
+import { hasRoom, isBuy, isOpen, isOver } from '../potRules.js'
+import { addRefund, hasOpenRefund } from '../refunds.js'
 import { fail } from '../utils.js'
 
 const router = Router()
-
-const isBuy = (pot) => ['single', 'daiso'].includes(pot.category)
-const isOpen = (pot) => pot.status === 'recruiting' && pot.deadline > new Date()
-const isOver = (pot) => ['done', 'canceled'].includes(pot.status)
-
-// 이만큼 더 들어올 자리가 있는지
-function hasRoom(pot, quantity) {
-  if (pot.category === 'single') {
-    return pot.joinedQty + pot.waitingQty + quantity <= pot.totalQty
-  }
-  return pot.maxMembers === null || pot.memberCount + pot.waitingCount < pot.maxMembers
-}
 
 // 참여하기
 router.post('/:id/join', requireAuth, loadPot, async (req, res) => {
@@ -30,22 +21,35 @@ router.post('/:id/join', requireAuth, loadPot, async (req, res) => {
     }
   }
 
+  // 공동구매는 환불받을 계좌도 받기
+  const refund = isBuy(req.pot) ? readAccount(req.body?.refundAccount) : null
+  const message = refund && await checkAccount(refund)
+  if (message) return fail(res, 422, 'VALIDATION_ERROR', `환불 계좌: ${message}`)
+
   const error = await withPotLock(req.pot.id, async (client, pot) => {
     const member = await findMember(pot.id, req.user.id, client)
-    if (member && member.status !== 'rejected') return ['ALREADY_JOINED', '이미 참여한 팟이에요.']
+    if (member?.status === 'left' && await hasOpenRefund(pot.id, client, req.user.id)) {
+      return ['REFUND_LEFT', '받을 환불이 끝나면 다시 참여할 수 있어요.']
+    }
+    if (member && !['rejected', 'left'].includes(member.status)) return ['ALREADY_JOINED', '이미 참여한 팟이에요.']
     if (!isOpen(pot)) return ['CLOSED', '모집이 끝난 팟이에요.']
     if (!hasRoom(pot, quantity)) return ['POT_FULL', '남은 자리가 없어요.']
 
     // 공동구매는 5분 동안 자리를 맡고, 나머지는 총대의 허락을 기다리기
     // 예전에 참여했던 줄이 남아 있으면 그 줄을 새 참여로 고치기
     await client.query(
-      `INSERT INTO pot_members (pot_id, user_id, quantity, status, held_until)
+      `INSERT INTO pot_members (pot_id, user_id, quantity, status, held_until,
+                                refund_bank_id, refund_bank_name, refund_number, refund_holder)
        VALUES ($1, $2, $3, $4,
-               CASE WHEN $5::boolean THEN clock_timestamp() + interval '5 minutes' END)
+               CASE WHEN $5::boolean THEN clock_timestamp() + interval '5 minutes' END,
+               $6, $7, $8, $9)
        ON CONFLICT (pot_id, user_id) DO UPDATE
        SET quantity = EXCLUDED.quantity, status = EXCLUDED.status,
-           held_until = EXCLUDED.held_until, created_at = now()`,
-      [pot.id, req.user.id, quantity, isBuy(pot) ? 'holding' : 'requested', isBuy(pot)],
+           held_until = EXCLUDED.held_until, depositor_name = NULL, created_at = now(),
+           refund_bank_id = EXCLUDED.refund_bank_id, refund_bank_name = EXCLUDED.refund_bank_name,
+           refund_number = EXCLUDED.refund_number, refund_holder = EXCLUDED.refund_holder`,
+      [pot.id, req.user.id, quantity, isBuy(pot) ? 'holding' : 'requested', isBuy(pot),
+        refund?.bankId, refund?.bankName, refund?.number, refund?.holder],
     )
     return null
   })
@@ -88,13 +92,16 @@ router.delete('/:id/leave', requireAuth, loadPot, async (req, res) => {
     if (!member || ['rejected', 'left'].includes(member.status)) {
       return ['NOT_JOINED', '참여하지 않은 팟이에요.']
     }
-    if (isBuy(pot) && member.status !== 'holding') {
-      return ['ALREADY_PAID', '입금한 뒤에는 총대에게 문의해 주세요.']
-    }
-    if (member.status === 'confirmed' && !isOpen(pot)) {
+    if (['paid', 'confirmed'].includes(member.status) && !isOpen(pot)) {
       return ['CLOSED', '모집이 끝나서 나갈 수 없어요.']
     }
 
+    // 입금한 사람은 환불이 끝날 때까지 기록을 남기기
+    if (isBuy(pot) && member.status !== 'holding') {
+      await addRefund(client, pot, member)
+      await client.query(`UPDATE pot_members SET status = 'left' WHERE id = $1`, [member.id])
+      return null
+    }
     await client.query('DELETE FROM pot_members WHERE id = $1', [member.id])
     return null
   })

@@ -6,6 +6,8 @@ import { loadPot } from '../middleware/loadPot.js'
 import { requireAuth } from '../middleware/requireAuth.js'
 import { removePhotos, uploadPhotos } from '../photos.js'
 import { checkPot, checkTexts, readPot, text } from '../potInput.js'
+import { settleDuePots } from '../potLock.js'
+import { isOver } from '../potRules.js'
 import { CATEGORY_FILTERS, findPot, findPots, findPotSecrets, SORTS, STATUS_FILTERS } from '../pots.js'
 import { fail } from '../utils.js'
 
@@ -30,6 +32,7 @@ router.get('/', requireAuth, async (req, res) => {
     && Number.isInteger(page) && page >= 1 && page <= 1000
   if (!valid) return fail(res, 422, 'VALIDATION_ERROR', '검색 조건을 확인해 주세요.')
 
+  await settleDuePots()
   const pots = await findPots(req.user, { mine, category, scope, status, q, sort, page })
   res.json({ pots, page })
 })
@@ -54,12 +57,12 @@ router.post('/', requireAuth, async (req, res) => {
     const { rows } = await client.query(
       `INSERT INTO pots (owner_id, category, title, description, dorm_id, scope, meet_place,
                          deadline, max_members, bank_id, bank_name, account_number, account_holder,
-                         photo_paths, zone_id)
-       VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15)
+                         photo_paths, zone_id, recruit_minutes)
+       VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15, $16)
        RETURNING id`,
       [req.user.id, pot.category, pot.title, pot.description, req.user.dormId, pot.scope, pot.meetPlace,
         pot.deadline, pot.maxMembers, pot.account?.bankId, pot.account?.bankName, pot.account?.number, pot.account?.holder,
-        photoPaths, req.user.zoneId],
+        photoPaths, req.user.zoneId, Math.ceil((pot.deadline - Date.now()) / 60000)],
     )
     potId = rows[0].id
 
@@ -121,7 +124,7 @@ router.get('/:id', requireAuth, loadPot, async (req, res) => {
 router.patch('/:id', requireAuth, loadPot, async (req, res) => {
   const { pot, isOwner } = req
   if (!isOwner) return fail(res, 403, 'FORBIDDEN', '총대만 할 수 있어요.')
-  if (['done', 'canceled'].includes(pot.status)) {
+  if (isOver(pot)) {
     return fail(res, 409, 'CLOSED', '끝난 팟은 고칠 수 없어요.')
   }
 
