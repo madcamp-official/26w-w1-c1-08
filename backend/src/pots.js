@@ -11,7 +11,7 @@ const COLUMNS = `
   p.meet_place AS "meetPlace", p.max_members AS "maxMembers", p.created_at AS "createdAt",
   p.photo_paths AS "photoPaths", p.decide_until AS "decideUntil",
   p.cancel_reason AS "cancelReason", p.recruit_minutes AS "recruitMinutes",
-  p.receive_until AS "receiveUntil",
+  p.receive_until AS "receiveUntil", p.split_until AS "splitUntil",
   u.id AS "ownerId", u.nickname AS "ownerNickname",
   d.id AS "dormId", d.name AS "dormName",
   z.id AS "zoneId", z.name AS "zoneName",

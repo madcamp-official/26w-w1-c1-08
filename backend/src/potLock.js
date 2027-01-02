@@ -26,6 +26,7 @@ export async function settleDuePots() {
     `SELECT id FROM pots p
      WHERE (status = 'recruiting' AND deadline <= now())
         OR (status = 'waiting' AND decide_until <= now())
+        OR (status = 'ordering' AND split_until <= now())
         OR (status = 'shipping' AND receive_until <= now() AND EXISTS (
               SELECT 1 FROM pot_members m
               WHERE m.pot_id = p.id AND m.user_id <> p.owner_id

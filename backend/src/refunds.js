@@ -30,7 +30,7 @@ export async function addRefund(client, pot, member) {
   await client.query(
     `INSERT INTO refunds (pot_id, member_id, amount, deposit_confirmed)
      VALUES ($1, $2, $3, $4)`,
-    [pot.id, member.id, amount, member.status === 'confirmed'],
+    [pot.id, member.id, amount, member.status === 'confirmed' && member.shippingStatus !== 'paid'],
   )
 }
 

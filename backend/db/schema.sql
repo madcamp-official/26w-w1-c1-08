@@ -93,7 +93,8 @@ CREATE TABLE pots (
                  CHECK (status IN ('recruiting', 'waiting', 'ordering', 'shipping', 'ongoing', 'done', 'refunding', 'canceled')),
   decide_until   TIMESTAMPTZ,  -- 총대가 이때까지 정해야 함
   cancel_reason  VARCHAR(20)
-                 CONSTRAINT pots_cancel_reason_check CHECK (cancel_reason IN ('host', 'deadline', 'no_answer')),
+                 CONSTRAINT pots_cancel_reason_check CHECK (cancel_reason IN ('host', 'deadline', 'no_answer', 'split')),
+  split_until    TIMESTAMPTZ,  -- 배송비 나누기에 이때까지 대답해야 함
   recruit_minutes INT NOT NULL, -- 연장까지 더한 모집 기간(분)
   bank_id        INT REFERENCES banks(id), -- 목록에서 고른 은행
   bank_name      VARCHAR(30),              -- '기타'를 골라 직접 적은 은행
@@ -148,6 +149,12 @@ CREATE TABLE pot_members (
   receipt_problem  VARCHAR(20)
                    CONSTRAINT pot_members_receipt_problem_check
                    CHECK (receipt_problem IN ('not_received', 'missing', 'damaged')),
+  split_consent    VARCHAR(10) -- 배송비 나누기에 대한 대답. 묻지 않았으면 NULL
+                   CONSTRAINT pot_members_split_consent_check CHECK (split_consent IN ('pending', 'agreed', 'declined')),
+  shipping_share   INT NOT NULL DEFAULT 0 -- 내야 할 배송비
+                   CONSTRAINT pot_members_shipping_share_check CHECK (shipping_share >= 0),
+  shipping_status  VARCHAR(10) -- 배송비 입금 상태. 낼 것이 없으면 NULL
+                   CONSTRAINT pot_members_shipping_status_check CHECK (shipping_status IN ('unpaid', 'paid', 'confirmed')),
   created_at     TIMESTAMPTZ NOT NULL DEFAULT now(),
 
   UNIQUE (pot_id, user_id),
