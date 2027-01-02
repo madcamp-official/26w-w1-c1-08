@@ -1,5 +1,6 @@
 import { Router } from 'express'
 import { pool } from '../db.js'
+import { findHome } from '../homes.js'
 import { createSupabase } from '../supabase.js'
 import { requireAuth } from '../middleware/requireAuth.js'
 import { clearLoginCookies, fail, isFloor, setLoginCookies } from '../utils.js'
@@ -12,7 +13,7 @@ router.post('/send-code', async (req, res) => {
   const email = String(req.body?.email ?? '').trim().toLowerCase()
   const [name, domain] = email.split('@')
 
-  const { rows } = await pool.query('SELECT id FROM schools WHERE email_domain = $1', [domain])
+  const { rows } = await pool.query('SELECT school_id FROM school_domains WHERE domain = $1', [domain])
   if (!name || rows.length === 0) {
     return res.status(422).json({
       error: { code: 'VALIDATION_ERROR', message: '허용된 학교 메일을 입력해 주세요.' },
@@ -86,7 +87,6 @@ router.post('/signup', async (req, res) => {
   // 3) 입력값 검사
   const password = String(req.body?.password ?? '')
   const nickname = String(req.body?.nickname ?? '').trim()
-  const dormId = Number(req.body?.dormId)
   const floor = req.body?.floor
 
   if (password.length < 8 || password.length > 72) {
@@ -97,21 +97,13 @@ router.post('/signup', async (req, res) => {
   }
 
   const domain = email.split('@')[1]
-  const dorm = Number.isInteger(dormId)
-    ? await pool.query(
-        `SELECT d.id
-         FROM dorms d
-         JOIN zones z ON z.id = d.zone_id
-         JOIN schools s ON s.id = z.school_id
-         WHERE d.id = $1 AND s.email_domain = $2`,
-        [dormId, domain],
-      )
-    : { rows: [] }
-  if (dorm.rows.length === 0) {
-    return fail(res, 422, 'VALIDATION_ERROR', '우리 학교 기숙사를 골라 주세요.')
+  const school = await pool.query('SELECT school_id FROM school_domains WHERE domain = $1', [domain])
+  const home = await findHome(school.rows[0]?.school_id, req.body ?? {})
+  if (!home) {
+    return fail(res, 422, 'VALIDATION_ERROR', '우리 학교 기숙사나 권역을 골라 주세요.')
   }
 
-  if (!isFloor(floor)) {
+  if (home.dormId !== null && !isFloor(floor)) {
     return fail(res, 422, 'VALIDATION_ERROR', '층은 1~30 사이의 숫자로 적어 주세요.')
   }
 
@@ -122,13 +114,13 @@ router.post('/signup', async (req, res) => {
   }
   if (passwordError && passwordError.code !== 'same_password') throw passwordError
 
-  // 5) 닉네임과 기숙사는 우리 테이블에 저장
+  // 5) 닉네임과 사는 곳은 우리 테이블에 저장
   try {
     const { rows } = await pool.query(
-      `INSERT INTO users (id, email, nickname, dorm_id, floor)
-       VALUES ($1, $2, $3, $4, $5)
-       RETURNING id, email, nickname, dorm_id AS "dormId", floor`,
-      [id, email, nickname, dormId, floor],
+      `INSERT INTO users (id, email, nickname, dorm_id, zone_id, floor)
+       VALUES ($1, $2, $3, $4, $5, $6)
+       RETURNING id, email, nickname, dorm_id AS "dormId", zone_id AS "zoneId", floor`,
+      [id, email, nickname, home.dormId, home.zoneId, home.dormId === null ? null : floor],
     )
     res.status(201).json({ user: rows[0] })
   } catch (err) {
@@ -156,7 +148,7 @@ router.post('/login', async (req, res) => {
   if (error) throw error
 
   const { rows } = await pool.query(
-    'SELECT id, email, nickname, dorm_id AS "dormId", floor FROM users WHERE id = $1',
+    'SELECT id, email, nickname, dorm_id AS "dormId", zone_id AS "zoneId", floor FROM users WHERE id = $1',
     [data.user.id],
   )
   

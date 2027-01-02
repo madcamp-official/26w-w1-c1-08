@@ -1,7 +1,12 @@
 CREATE TABLE schools (
   id           SERIAL PRIMARY KEY,
-  name         VARCHAR(60)  NOT NULL,
-  email_domain VARCHAR(100) UNIQUE NOT NULL
+  name         VARCHAR(60)  UNIQUE NOT NULL
+);
+
+-- 학교 하나가 메일 도메인을 여러 개 쓸 수 있다
+CREATE TABLE school_domains (
+  domain    VARCHAR(100) PRIMARY KEY,
+  school_id INT NOT NULL REFERENCES schools(id)
 );
 
 CREATE TABLE zones (
@@ -13,10 +18,12 @@ CREATE TABLE zones (
 CREATE TABLE dorms (
   id      SERIAL PRIMARY KEY,
   zone_id INT NOT NULL REFERENCES zones(id),
-  name    VARCHAR(60) NOT NULL
+  name    VARCHAR(60) NOT NULL,
+  CONSTRAINT dorms_id_zone_key UNIQUE (id, zone_id)
 );
 
 ALTER TABLE schools ENABLE ROW LEVEL SECURITY;
+ALTER TABLE school_domains ENABLE ROW LEVEL SECURITY;
 ALTER TABLE zones ENABLE ROW LEVEL SECURITY;
 ALTER TABLE dorms ENABLE ROW LEVEL SECURITY;
 
@@ -24,11 +31,15 @@ CREATE TABLE public.users (
   id         UUID PRIMARY KEY REFERENCES auth.users(id) ON DELETE CASCADE,
   email      VARCHAR(120) UNIQUE NOT NULL,
   nickname   VARCHAR(30)  UNIQUE NOT NULL,
-  dorm_id    INT NOT NULL REFERENCES dorms(id),
+  zone_id    INT NOT NULL REFERENCES zones(id),
+  dorm_id    INT REFERENCES dorms(id), -- 자취생은 NULL
   floor      INT CHECK (floor BETWEEN 1 AND 30),
   nickname_changed_at TIMESTAMPTZ,
   dorm_changed_at     TIMESTAMPTZ,
-  created_at TIMESTAMPTZ NOT NULL DEFAULT now()
+  created_at TIMESTAMPTZ NOT NULL DEFAULT now(),
+
+  CONSTRAINT users_dorm_zone_fkey FOREIGN KEY (dorm_id, zone_id) REFERENCES dorms (id, zone_id),
+  CONSTRAINT users_floor_needs_dorm CHECK (dorm_id IS NOT NULL OR floor IS NULL)
 );
 
 
@@ -43,7 +54,7 @@ AS $$
 DECLARE
   user_domain text := lower(split_part(event->'user'->>'email', '@', 2));
 BEGIN
-  IF EXISTS (SELECT 1 FROM public.schools WHERE email_domain = user_domain) THEN
+  IF EXISTS (SELECT 1 FROM public.school_domains WHERE domain = user_domain) THEN
     RETURN '{}'::jsonb;
   END IF;
 
@@ -66,7 +77,8 @@ CREATE TABLE pots (
                  CHECK (category IN ('single', 'daiso', 'delivery', 'laundry', 'etc')),
   title          VARCHAR(100) NOT NULL,
   description    TEXT NOT NULL DEFAULT '',
-  dorm_id        INT NOT NULL REFERENCES dorms(id),
+  zone_id        INT NOT NULL REFERENCES zones(id),
+  dorm_id        INT REFERENCES dorms(id), -- 자취생이 만든 팟은 NULL
   scope          VARCHAR(10) NOT NULL CHECK (scope IN ('dorm', 'zone')),
   meet_place     VARCHAR(100),
   deadline       TIMESTAMPTZ NOT NULL,
@@ -82,9 +94,12 @@ CREATE TABLE pots (
   created_at     TIMESTAMPTZ NOT NULL DEFAULT now(),
 
   CHECK (category <> 'laundry' OR scope = 'dorm'),
-  CHECK (category IN ('single', 'daiso') OR max_members IS NOT NULL)
+  CHECK (category IN ('single', 'daiso') OR max_members IS NOT NULL),
+  CONSTRAINT pots_dorm_zone_fkey FOREIGN KEY (dorm_id, zone_id) REFERENCES dorms (id, zone_id),
+  CONSTRAINT pots_dorm_scope_needs_dorm CHECK (scope <> 'dorm' OR dorm_id IS NOT NULL)
 );
 CREATE INDEX idx_pots_dorm ON pots(dorm_id, status);
+CREATE INDEX idx_pots_zone ON pots(zone_id, status);
 ALTER TABLE pots ENABLE ROW LEVEL SECURITY;
 
 

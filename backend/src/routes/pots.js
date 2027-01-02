@@ -35,6 +35,9 @@ router.post('/', requireAuth, async (req, res) => {
   const pot = readPot(req.body ?? {})
   const message = checkPot(pot)
   if (message) return fail(res, 422, 'VALIDATION_ERROR', message)
+  if (pot.scope === 'dorm' && req.user.dormId === null) {
+    return fail(res, 422, 'VALIDATION_ERROR', '자취생은 같은 권역 팟만 만들 수 있어요.')
+  }
 
   const photoPaths = await uploadPhotos(req.supabase, req.user.id, pot.photos)
 
@@ -48,12 +51,12 @@ router.post('/', requireAuth, async (req, res) => {
     const { rows } = await client.query(
       `INSERT INTO pots (owner_id, category, title, description, dorm_id, scope, meet_place,
                          deadline, max_members, account_bank, account_number, account_holder,
-                         photo_paths)
-       VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13)
+                         photo_paths, zone_id)
+       VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14)
        RETURNING id`,
       [req.user.id, pot.category, pot.title, pot.description, req.user.dormId, pot.scope, pot.meetPlace,
         pot.deadline, pot.maxMembers, pot.bank, pot.accountNumber, pot.accountHolder,
-        photoPaths],
+        photoPaths, req.user.zoneId],
     )
     potId = rows[0].id
 

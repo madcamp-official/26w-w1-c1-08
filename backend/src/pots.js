@@ -23,8 +23,8 @@ const COLUMNS = `
 const TABLES = `
   pots p
   JOIN users u ON u.id = p.owner_id
-  JOIN dorms d ON d.id = p.dorm_id
-  JOIN zones z ON z.id = d.zone_id
+  JOIN zones z ON z.id = p.zone_id
+  LEFT JOIN dorms d ON d.id = p.dorm_id
   LEFT JOIN single_item_buys s ON s.pot_id = p.id`
 
 // 지금 모집 중인지
@@ -72,7 +72,7 @@ export async function findPots(user, { mine, category, scope, status, q, sort, p
              WHEN $2::boolean THEN EXISTS (
                SELECT 1 FROM pot_members m WHERE m.pot_id = p.id AND m.user_id = $1)
              ELSE (p.scope = 'dorm' AND p.dorm_id = $3)
-               OR (p.scope = 'zone' AND d.zone_id = $4)
+               OR (p.scope = 'zone' AND p.zone_id = $4)
            END
        AND ($5::text[] IS NULL OR p.category = ANY($5::text[]))
        AND ($6::text IS NULL OR p.scope = $6)
