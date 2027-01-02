@@ -1,11 +1,13 @@
 -- 카이스트
-INSERT INTO schools (name, email_domain) VALUES ('카이스트', 'kaist.ac.kr');
+INSERT INTO schools (name) VALUES ('카이스트');
+INSERT INTO school_domains (domain, school_id)
+SELECT 'kaist.ac.kr', id FROM schools WHERE name = '카이스트';
 
 INSERT INTO zones (school_id, name)
 SELECT s.id, z.name
 FROM schools s
 CROSS JOIN (VALUES ('북측'), ('서측'), ('세종')) AS z(name)
-WHERE s.email_domain = 'kaist.ac.kr';
+WHERE s.name = '카이스트';
 
 INSERT INTO dorms (zone_id, name)
 SELECT z.id, d.name
@@ -30,16 +32,18 @@ FROM (VALUES
 ) AS d(zone_name, name)
 JOIN zones z ON z.name = d.zone_name
 JOIN schools s ON s.id = z.school_id
-WHERE s.email_domain = 'kaist.ac.kr';
+WHERE s.name = '카이스트';
 
 -- 한양대학교
-INSERT INTO schools (name, email_domain) VALUES ('한양대학교', 'hanyang.ac.kr');
+INSERT INTO schools (name) VALUES ('한양대학교');
+INSERT INTO school_domains (domain, school_id)
+SELECT 'hanyang.ac.kr', id FROM schools WHERE name = '한양대학교';
 
 INSERT INTO zones (school_id, name)
 SELECT s.id, z.name
 FROM schools s
 CROSS JOIN (VALUES ('1·3·5생활관'), ('2생활관'), ('6·7생활관')) AS z(name)
-WHERE s.email_domain = 'hanyang.ac.kr';
+WHERE s.name = '한양대학교';
 
 INSERT INTO dorms (zone_id, name)
 SELECT z.id, d.name
@@ -56,4 +60,53 @@ FROM (VALUES
 ) AS d(zone_name, name)
 JOIN zones z ON z.name = d.zone_name
 JOIN schools s ON s.id = z.school_id
-WHERE s.email_domain = 'hanyang.ac.kr';
+WHERE s.name = '한양대학교';
+
+-- 성균관대학교
+INSERT INTO schools (name) VALUES ('성균관대학교');
+
+INSERT INTO school_domains (domain, school_id)
+SELECT v.domain, s.id
+FROM schools s
+CROSS JOIN (VALUES ('skku.edu'), ('g.skku.edu')) AS v(domain)
+WHERE s.name = '성균관대학교';
+
+INSERT INTO zones (school_id, name)
+SELECT s.id, z.name
+FROM schools s
+CROSS JOIN (VALUES
+  ('명륜 E하우스'), ('명륜 G하우스'), ('명륜 K하우스'), ('명륜 C하우스'),
+  ('명륜 M하우스'), ('명륜 빅토리하우스'),
+  ('봉룡 신·인·의·예관'), ('봉룡 지관')
+) AS z(name)
+WHERE s.name = '성균관대학교';
+
+INSERT INTO dorms (zone_id, name)
+SELECT z.id, d.name
+FROM (VALUES
+  ('명륜 E하우스', 'E하우스 본관'),
+  ('명륜 E하우스', 'E하우스 별관'),
+  ('명륜 G하우스', 'G하우스'),
+  ('명륜 K하우스', 'K하우스'),
+  ('명륜 C하우스', 'C하우스'),
+  ('명륜 M하우스', 'M하우스 A동'),
+  ('명륜 M하우스', 'M하우스 B동'),
+  ('명륜 빅토리하우스', '빅토리하우스 A동'),
+  ('명륜 빅토리하우스', '빅토리하우스 B동'),
+  ('봉룡 신·인·의·예관', '신관'),
+  ('봉룡 신·인·의·예관', '인관'),
+  ('봉룡 신·인·의·예관', '의관'),
+  ('봉룡 신·인·의·예관', '예관'),
+  ('봉룡 지관', '지관')
+) AS d(zone_name, name)
+JOIN zones z ON z.name = d.zone_name
+JOIN schools s ON s.id = z.school_id
+WHERE s.name = '성균관대학교';
+
+-- 은행
+INSERT INTO banks (name) VALUES
+  ('KB국민은행'), ('신한은행'), ('우리은행'), ('하나은행'), ('NH농협은행'),
+  ('IBK기업은행'), ('카카오뱅크'), ('토스뱅크'), ('케이뱅크'), ('우체국'),
+  ('새마을금고'), ('신협'), ('SC제일은행'), ('한국씨티은행'), ('iM뱅크'),
+  ('부산은행'), ('경남은행'), ('광주은행'), ('전북은행'), ('제주은행'),
+  ('수협은행'), ('KDB산업은행');

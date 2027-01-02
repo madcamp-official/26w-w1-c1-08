@@ -23,3 +23,5 @@ export function clearLoginCookies(res) {
   res.clearCookie('access_token', cookieOptions)
   res.clearCookie('refresh_token', cookieOptions)
 }
+
+export const isFloor = (value) => Number.isInteger(value) && value >= 1 && value <= 30
