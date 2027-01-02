@@ -27,7 +27,7 @@ export default function HomeFields({ school, value, onChange, saved, hint, disab
         ))}
       </div>
       {value.inDorm ? (
-        <>
+        <div className="pair">
           <Field as="select" label="권역과 기숙사" required disabled={disabled} value={value.dormId} onChange={(e) => change({ dormId: e.target.value })} error={error?.message} hint={hint}>
             <option value="">골라 주세요</option>
             {zones?.map((zone) => (
@@ -36,9 +36,9 @@ export default function HomeFields({ school, value, onChange, saved, hint, disab
               </optgroup>
             ))}
           </Field>
-          <Field label="층" type="number" inputMode="numeric" required min="1" max={MAX_FLOOR} placeholder="예: 3" value={value.floor} onChange={(e) => onChange({ ...value, floor: e.target.value })}
-            hint="팟을 열거나 참여하면 로그인한 사람 누구나 내 닉네임, 기숙사, 층을 볼 수 있어요." />
-        </>
+          <Field label="층" type="number" inputMode="numeric" required min="1" max={MAX_FLOOR} placeholder="예: 3" value={value.floor} onChange={(e) => onChange({ ...value, floor: e.target.value })} />
+          <small className="ask">팟을 열거나 참여하면 로그인한 사람 누구나 내 닉네임, 기숙사, 층을 볼 수 있어요.</small>
+        </div>
       ) : (
         <Field as="select" label="참여할 권역" required disabled={disabled} value={value.zoneId} onChange={(e) => change({ zoneId: e.target.value })} error={error?.message}
           hint={hint ?? '이 권역 전체에서 모으는 팟에 참여할 수 있어요.'}>

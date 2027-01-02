@@ -39,7 +39,7 @@ export default function DaisoCart({ cart, setCart }) {
       {way === 'capture' && <Capture add={add} />}
       {way === 'link' && <ByLink add={add} />}
       <h3>담은 상품 {cart.length}개</h3>
-      {!cart.length && <p className="sub">아직 담은 상품이 없어요.</p>}
+      {!cart.length && <p className="sub only-pc">아직 담은 상품이 없어요.</p>}
       <div className="cart">
         {cart.map((i) => (
           <div className="li" key={i.pdNo}>

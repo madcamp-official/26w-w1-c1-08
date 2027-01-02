@@ -15,7 +15,7 @@ import ProductCapture from '../components/ProductCapture'
 import { Field, NumberField } from '../components/ui'
 
 const HOUR = 3600000
-const TABS = [{ key: 'item', name: '상품' }, { key: 'recruit', name: '모집' }] // 휴대폰에서 '한 가지 상품 나눠 사기'를 나눠 적는 탭
+const TABS = [{ key: 'item', name: '상품' }, { key: 'price', name: '수량·가격' }, { key: 'recruit', name: '모집' }] // 휴대폰에서 공동구매를 나눠 적는 탭. '수량·가격'은 한 가지 상품을 나눠 살 때만 있습니다.
 
 export default function NewPot() {
   const { user } = useAuth()
@@ -82,7 +82,7 @@ export default function NewPot() {
   const submit = async (e) => {
     e.preventDefault()
     const page = e.currentTarget
-    if (!page.querySelector('.go[type=submit]').offsetParent) return open('recruit') // 상품 탭에서 Enter를 눌렀을 때
+    if (!page.querySelector('.go[type=submit]').offsetParent) return open(single && tab === 'item' ? 'price' : 'recruit') // 앞쪽 탭에서 Enter를 눌렀을 때
     const found = {}
     const deadline = deadlineFrom(Date.now())
     if (!(deadline > Date.now())) found.deadline = '지금보다 늦은 시간으로 정해 주세요.'
@@ -93,7 +93,7 @@ export default function NewPot() {
     if (REAL_POT && buy) Object.assign(found, checkBank(form.bank))
     flushSync(() => setErrors(found))
     if (Object.keys(found).length) {
-      if (single) open(found.link || found.perUserLimit || found.ownerQuantity ? 'item' : 'recruit')
+      if (buy) open(found.link ? 'item' : found.perUserLimit || found.ownerQuantity ? 'price' : 'recruit')
       page.querySelector('[aria-invalid=true]')?.focus()
       return
     }
@@ -117,7 +117,7 @@ export default function NewPot() {
   }
 
   return (
-    <form className="main middle" data-tab={single ? tab : undefined} onSubmit={submit} onInvalidCapture={showInvalid}>
+    <form className="main middle" data-tab={buy ? tab : undefined} onSubmit={submit} onInvalidCapture={showInvalid}>
       <h1>팟 만들기</h1>
       <div className="part" data-in="item">
         <div className="kinds" role="group" aria-label="팟 종류">
@@ -142,6 +142,13 @@ export default function NewPot() {
               hint={shopName(form.link) ? `${shopName(form.link)} 상품이에요.` : '쿠팡, 네이버 같은 쇼핑몰의 상품 주소를 붙여 넣어 주세요.'}
               onChange={(e) => update({ link: e.target.value.match(/https?:\/\/\S+/)?.[0] ?? e.target.value })} />
             {!REAL_POT && <Field as="select" label="품목 종류" {...bind('category')}>{CATEGORIES.map((c) => <option key={c}>{c}</option>)}</Field>}
+          </>
+        )}
+        {buy && <button type="button" className="go wide only-phone" onClick={() => open(single ? 'price' : 'recruit')}>다음</button>}
+      </div>
+      <div className="part" data-in="price">
+        {single && (
+          <>
             <div className="box stack">
               <div>
                 <h3>수량과 가격</h3>
@@ -151,7 +158,7 @@ export default function NewPot() {
                 <Field label="상품 전체 개수" type="number" required min={REAL_POT ? 2 : 1} max="999" placeholder="예: 24" hint="나눠 가질 낱개를 모두 센 수예요." {...bind('goalQuantity')} />
                 <Field label="상품 전체 가격(원)" type="number" required min="1" max="10000000" placeholder="예: 16800" hint="전체 개수를 사는 값이에요. 배송비는 빼 주세요." {...bind('itemPrice')} />
                 <Field label="배송비(원)" type="number" required min="0" max="100000" placeholder="예: 3000" hint="무료배송이면 0을 적어 주세요." {...bind('shippingFee')} />
-                <Field label="한 사람이 살 수 있는 최대 개수(선택)" type="number" min="1" max="999" placeholder="예: 4" hint="비워 두면 한 사람이 1개씩만 살 수 있어요." {...bind('perUserLimit')} error={errors.perUserLimit ?? (restOf(form) > 0 && limitOf(form) > restOf(form) ? tooMany(form) : undefined)} />
+                <Field label="한 사람 최대 개수(선택)" type="number" min="1" max="999" placeholder="예: 4" hint="비워 두면 한 사람이 1개씩만 살 수 있어요." {...bind('perUserLimit')} error={errors.perUserLimit ?? (restOf(form) > 0 && limitOf(form) > restOf(form) ? tooMany(form) : undefined)} />
                 {REAL_POT && <Field label="내가 가질 개수" type="number" required min="0" max="998" placeholder="예: 6" hint="총대인 내 몫이에요. 안 사면 0을 적어 주세요." {...bind('ownerQuantity')} />}
               </div>
               <Sum form={form} />
@@ -176,14 +183,14 @@ export default function NewPot() {
         </div>
         <div className="stack tight">
           <Field label="모집 마감" type="datetime-local" required value={form.deadline ?? toInputTime(new Date(deadlineFrom(now)))} error={errors.deadline} onChange={(e) => update({ deadline: e.target.value })}
-            hint={`처음에는 최대 ${LIMIT_HOURS[form.kind] / 24}일까지 정할 수 있고, 마감된 뒤에 연장하면 모두 합쳐 ${TOTAL_HOURS[form.kind] / 24}일까지 모집할 수 있어요. 마감되거나 자리가 다 차면 ${WAIT_HOURS[form.kind]}시간 안에 ${form.kind === 'BUY' ? '주문할지 정해' : '팟을 시작해'} 주세요.`} />
+            hint={`지금은 최대 ${LIMIT_HOURS[form.kind] / 24}일, 마감 뒤 연장까지 모두 ${TOTAL_HOURS[form.kind] / 24}일이에요. 마감되거나 자리가 다 차면 ${WAIT_HOURS[form.kind]}시간 안에 ${form.kind === 'BUY' ? '주문할지 정해' : '팟을 시작해'} 주세요.`} />
           <Until deadline={deadlineFrom(now)} now={now} limit={LIMIT_HOURS[form.kind]} />
         </div>
         <Field as="textarea" label="설명" maxLength="300" {...bind('description')} />
         {errors.form && <p className="error" role="alert">{errors.form}</p>}
         <button type="submit" className="go wide" disabled={busy || (buy && reading)}>팟 열기</button>
       </div>
-      {single && <PotTabs label="팟 만들기 단계" tabs={TABS} tab={tab} open={open} />}
+      {buy && <PotTabs label="팟 만들기 단계" tabs={single ? TABS : TABS.filter(({ key }) => key !== 'price')} tab={tab} open={open} />}
     </form>
   )
 }

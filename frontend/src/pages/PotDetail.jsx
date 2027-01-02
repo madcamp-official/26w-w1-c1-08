@@ -61,11 +61,13 @@ function PotInfo({ pot, onJoin, children }) {
   const now = stages.findIndex(([key]) => key === (pot.stage === 'DECIDING' ? 'RECRUITING' : pot.stage))
   return (
     <div className="stack" data-in="info">
+      <div className="pot-head">
       <p><Link className="btn" to="/">목록으로</Link></p>
       <div className="row l">
         <KindIcon kind={pot.kind} />
         <span className="tag">{KINDS[pot.kind]}{pot.buyType === 'DAISO' && ' · 다이소'}</span>
         <StageTag pot={pot} />
+      </div>
       </div>
       <h1 className="pot-title">{pot.title}</h1>
       {pot.photos?.length > 0 && <Gallery photos={pot.photos} title={pot.title} />}
@@ -79,7 +81,7 @@ function PotInfo({ pot, onJoin, children }) {
       )}
       {pot.description && <p className="pre">{pot.description}</p>}
       <dl>
-        <dt>총대</dt><dd>{pot.host.nickname}</dd>
+        <dt className="only-pc">총대</dt><dd className="only-pc">{pot.host.nickname}</dd>
         <dt>모집 범위</dt><dd>{scopeName(pot)}</dd>
         <dt>만날 장소</dt><dd>{pot.place ?? '아직 정하지 않았어요'}</dd>
         <dt>모집 마감</dt><dd>{dateTime(pot.deadlineAt)}</dd>

@@ -260,8 +260,10 @@ function FillCart({ pot, rows, mark, action, title, onDone }) {
     <>
       <h2 ref={title} tabIndex={-1}>주문할 상품 {rows.length - left.length}/{rows.length}</h2>
       <Bar value={rows.length - left.length} max={rows.length} />
+      <div className="pair">
       <AutoCart rows={left} />
       {left.length > 1 && <ConfirmButton className="wide" disabled={mark.busy || action.busy} confirm={`한 번 더 누르면 ${left.length}가지를 모두 표시해요`} onConfirm={allCarted}>{mark.busy ? '표시하는 중이에요' : '모두 담았어요'}</ConfirmButton>}
+      </div>
       {left.length > 0 ? (
         <div className="say stack">
           <div className="item"><ItemPhoto src={left[0].imageUrl} /><div><h3>{left[0].name}</h3><b className="big">{left[0].quantity}개</b> <span className="sub">{won(left[0].amount)}</span></div></div>
@@ -271,7 +273,7 @@ function FillCart({ pot, rows, mark, action, title, onDone }) {
               : <a className="btn" href={daisoUrl(left[0].pdNo)} target="_blank" rel="noopener noreferrer">다이소몰에서 열기</a>}
             <button type="button" className="go" disabled={mark.busy} onClick={() => setCarted(left[0], true)}>담았어요</button>
           </div>
-          <ConfirmButton key={left[0].pdNo} disabled={mark.busy || action.busy} confirm="한 번 더 누르면 빼고 다시 모집해요"
+          <ConfirmButton key={left[0].pdNo} className="quiet" disabled={mark.busy || action.busy} confirm="한 번 더 누르면 빼고 다시 모집해요"
             onConfirm={() => action.run(() => api.soldOut(pot.id, { items: [{ pdNo: left[0].pdNo, left: 0 }] }), '품절 상품을 빼고 다시 모집해요.')}>품절이라 못 담아요</ConfirmButton>
         </div>
       ) : (

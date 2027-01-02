@@ -9,6 +9,7 @@ const ICONS = {
   mine: 'M6 8h12l1 12H5zM9 8a3 3 0 0 1 6 0',
   talk: 'M4 5h16v11H10l-5 4v-4H4z',
   item: 'M4 8l8-4 8 4v8l-8 4-8-4zM4 8l8 4 8-4M12 12v8',
+  price: 'M4 12V4h8l8 8-8 8zM8.5 8.5v.01',
   recruit: 'M9 11a3.5 3.5 0 1 0 0-7 3.5 3.5 0 0 0 0 7M3 20v-1a6 6 0 0 1 12 0v1M18 8v6M15 11h6',
 }
 

@@ -2,12 +2,12 @@ import { useState } from 'react'
 import { api } from '../api'
 import { RETRY_HOURS } from '../config'
 import { dateTime, safeUrl, shopName, won } from '../format'
-import { useAction, useLoad } from '../hooks'
+import { useAction, useLoad, useWide } from '../hooks'
 import { Period } from './Extend'
 import Gathered from './Gathered'
 import { CloseBuy, ExtendButton, freeIn, OrderOrSplit } from './HostPanel'
 import ItemPhoto from './ItemPhoto'
-import { Mates, Payers } from './Mates'
+import { itemsText, Mates, Payers } from './Mates'
 import { HostReceipt } from './Receipt'
 import { ConfirmButton, CopyButton, Field, LoadError, Person } from './ui'
 
@@ -27,12 +27,12 @@ export default function ManagePanel({ pot, reload }) {
 
   const edit = editing
     ? <EditPot pot={pot} reload={reload} close={() => setEditing(false)} />
-    : <button type="button" className="wide" onClick={() => setEditing(true)}>제목, 장소, 설명 고치기</button>
+    : <button type="button" className="wide" onClick={() => setEditing(true)}><span className="only-pc">제목, 장소, 설명 고치기</span><span className="only-phone">팟 내용 고치기</span></button>
   return (
     <>
       {buy && stage !== 'DONE' && (
         <section className="box stack" data-in="pay">
-          <h2>입금 확인</h2>
+          <div className="row"><h2>입금 확인</h2><span className="only-phone sub">받은 돈 <b>{won(others.filter((m) => m.status === 'confirmed').reduce((sum, m) => sum + m.amount, 0))}</b></span></div>
           <People people={others} empty="아직 참여한 사람이 없어요." line={(m) => <Payment pot={pot} member={m} action={action} />} />
           {pot.account && <Account account={pot.account} />}
         </section>
@@ -46,7 +46,7 @@ export default function ManagePanel({ pot, reload }) {
         )}
         {daiso && stage === 'ORDERING' && <OrderOrSplit pot={pot} action={action} />}
         {daiso && <Gathered pot={pot} reload={reload} />}
-        <h2>총대 메뉴</h2>
+        <h2 className="only-pc">총대 메뉴</h2>
         {buy && <><Payers pot={pot} /><Mates pot={pot} /></>}
         {pot.buyType === 'SINGLE' && mine && <p>내가 가질 수량은 <b>{mine.quantity}개</b>{mine.quantity > 0 && <>, 내 몫은 <b>{won(mine.quantity * pot.unitPrice)}</b></>}이에요.</p>}
         {late && <p><b>모집이 마감됐어요.</b> {!others.length && '아직 참여한 사람이 없어요. '}{dateTime(pot.decideUntil)}까지 진행하거나 기간을 연장하지 않으면 팟이 취소{buy && others.length > 0 ? '되고, 받은 돈을 환불해야 해요.' : '돼요.'}</p>}
@@ -68,8 +68,9 @@ export default function ManagePanel({ pot, reload }) {
             <ConfirmButton className="go wide" disabled={busy} confirm="한 번 더 누르면 팟이 끝나요" onConfirm={() => run(() => api.next(pot.id, 'done'), '팟을 마쳤어요.')}>팟 마치기</ConfirmButton>
           </>
         )}
-        {stage === 'DONE' ? <p><b>팟이 끝났어요.</b> 수고했어요.</p> : edit}
-        {(open || stage === 'ORDERING') && <ConfirmButton disabled={busy} confirm="한 번 더 누르면 취소돼요" onConfirm={() => run(() => api.cancel(pot.id), '팟을 취소했어요.')}>팟 취소하기</ConfirmButton>}
+        {/* 가끔 쓰는 두 버튼은 휴대폰에서 한 줄에 둡니다. 고치는 중이면 입력칸이 한 줄을 다 씁니다. */}
+        <div className="pair">{stage === 'DONE' ? <p><b>팟이 끝났어요.</b> 수고했어요.</p> : edit}
+        {(open || stage === 'ORDERING') && <ConfirmButton disabled={busy} confirm="한 번 더 누르면 취소돼요" onConfirm={() => run(() => api.cancel(pot.id), '팟을 취소했어요.')}>팟 취소하기</ConfirmButton>}</div>
       </section>
       {buy && <div data-in={stage === 'DONE' ? 'work' : 'pay'}><Refunds pot={pot} hideEmpty onDone={reload} /></div>}
     </>
@@ -87,6 +88,7 @@ function stateOf(m) {
 }
 
 function Payment({ pot, member: m, action: { busy, run } }) {
+  const wide = useWide()
   const [asking, setAsking] = useState(false) // '입금 안 됨'을 눌러 한 번 더 묻는 중
   const amount = won(m.amount)
   const shipping = m.shippingStatus !== null // 배송비를 나눈 뒤에는 배송비 입금을 확인합니다.
@@ -106,7 +108,8 @@ function Payment({ pot, member: m, action: { busy, run } }) {
         : m.shippingStatus === 'REPORTED'
           ? <button type="button" className="go" disabled={busy} onClick={() => run(() => api.confirmPayment(pot.id, m.id, 'SHIPPING'), `${m.user.nickname} 님의 배송비를 확인했어요.`)}>배송비 확인</button>
           : <span className={`tag ${stateOf(m)[1]}`}>{stateOf(m)[0]}</span>}
-      {m.items.length > 0 && (
+      {m.items.length > 0 && !wide && <small className="ask">{itemsText(m.items)}</small>}
+      {m.items.length > 0 && wide && (
         <details>
           <summary>담은 상품 보기</summary>
           <ul>{m.items.map((i) => <li className="item" key={i.pdNo}><ItemPhoto src={i.imageUrl} /><span>{i.name} <b>{i.quantity}개</b></span></li>)}</ul>
