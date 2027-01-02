@@ -1,4 +1,5 @@
 import { pool } from './db.js'
+import { NOT_EXPIRED } from './members.js'
 import { photoUrl } from './photos.js'
 
 const PAGE_SIZE = 20
@@ -18,7 +19,11 @@ const COLUMNS = `
   (SELECT COUNT(*)::int FROM pot_members m
    WHERE m.pot_id = p.id AND m.status = 'confirmed') AS "memberCount",
   (SELECT COALESCE(SUM(m.quantity), 0)::int FROM pot_members m
-   WHERE m.pot_id = p.id AND m.status = 'confirmed') AS "joinedQty"`
+   WHERE m.pot_id = p.id AND m.status = 'confirmed') AS "joinedQty",
+  (SELECT COUNT(*)::int FROM pot_members m
+   WHERE m.pot_id = p.id AND m.status IN ('holding', 'paid') AND ${NOT_EXPIRED}) AS "waitingCount",
+  (SELECT COALESCE(SUM(m.quantity), 0)::int FROM pot_members m
+   WHERE m.pot_id = p.id AND m.status IN ('holding', 'paid') AND ${NOT_EXPIRED}) AS "waitingQty"`
 
 const TABLES = `
   pots p
@@ -57,8 +62,8 @@ function toPot({ photoPaths, ...pot }) {
   return { ...pot, photos: photoPaths.map(photoUrl) }
 }
 
-export async function findPot(id) {
-  const { rows } = await pool.query(`SELECT ${COLUMNS} FROM ${TABLES} WHERE p.id = $1`, [id])
+export async function findPot(id, db = pool) {
+  const { rows } = await db.query(`SELECT ${COLUMNS} FROM ${TABLES} WHERE p.id = $1`, [id])
   return rows.length === 0 ? undefined : toPot(rows[0])
 }
 
@@ -66,11 +71,11 @@ export async function findPots(user, { mine, category, scope, status, q, sort, p
   const { rows } = await pool.query(
     `SELECT ${COLUMNS},
             (SELECT m.status FROM pot_members m
-             WHERE m.pot_id = p.id AND m.user_id = $1) AS "myStatus"
+             WHERE m.pot_id = p.id AND m.user_id = $1 AND ${NOT_EXPIRED}) AS "myStatus"
      FROM ${TABLES}
      WHERE CASE
              WHEN $2::boolean THEN EXISTS (
-               SELECT 1 FROM pot_members m WHERE m.pot_id = p.id AND m.user_id = $1)
+               SELECT 1 FROM pot_members m WHERE m.pot_id = p.id AND m.user_id = $1 AND ${NOT_EXPIRED})
              ELSE (p.scope = 'dorm' AND p.dorm_id = $3)
                OR (p.scope = 'zone' AND p.zone_id = $4)
            END

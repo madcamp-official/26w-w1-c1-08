@@ -6,10 +6,10 @@ const COLUMNS = `
   m.created_at AS "createdAt"`
 
 // 맡아 둔 5분이 지난 자리는 없는 것으로 보기
-const NOT_EXPIRED = `NOT (m.status = 'holding' AND m.held_until <= now())`
+export const NOT_EXPIRED = `NOT (m.status = 'holding' AND m.held_until <= clock_timestamp())`
 
-export async function findMember(potId, userId) {
-  const { rows } = await pool.query(
+export async function findMember(potId, userId, db = pool) {
+  const { rows } = await db.query(
     `SELECT ${COLUMNS}
      FROM pot_members m
      JOIN users u ON u.id = m.user_id
@@ -19,8 +19,8 @@ export async function findMember(potId, userId) {
   return rows[0] ?? null
 }
 
-export async function findMembers(potId) {
-  const { rows } = await pool.query(
+export async function findMembers(potId, db = pool) {
+  const { rows } = await db.query(
     `SELECT ${COLUMNS}
      FROM pot_members m
      JOIN users u ON u.id = m.user_id

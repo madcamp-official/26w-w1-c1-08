@@ -6,6 +6,7 @@ import { pool } from './db.js'
 import meRouter from './routes/me.js'
 import potsRouter from './routes/pots.js'
 import usersRouter from './routes/users.js'
+import potMembersRouter from './routes/potMembers.js'
 
 const app = express()        // 서버 앱 만들기
 app.use(express.json({ limit: '1mb' }))      // 요청에 담긴 JSON을 읽을 수 있게 하기
@@ -47,6 +48,7 @@ app.use('/api/users', usersRouter)
 
 //    /api/pots
 app.use('/api/pots', potsRouter)
+app.use('/api/pots', potMembersRouter)
 
 
 //  공통 에러처리
