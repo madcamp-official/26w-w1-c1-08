@@ -3,7 +3,6 @@ import { FREE_SHIPPING, SHIPPING_FEE, SPLIT_HOURS } from '../config'
 import { won } from '../format'
 import Extend from './Extend'
 
-const HOUR = 3600000
 const CHOICES = { split: '배송비 나누기', host: '내가 배송비 내기', extend: '기간 연장' }
 
 // 다이소 팟이 마감 때 3만 원이 안 되면 총대가 셋 중 하나를 고릅니다.
@@ -26,7 +25,7 @@ export default function Shortfall({ pot, amount, people, blocked, action, split,
           <div className="ways" role="group" aria-label="대답을 기다리는 시간">
             {SPLIT_HOURS.map((h) => <button key={h} type="button" aria-pressed={hours === h} onClick={() => setHours(h)}>{h / 24}일 기다리기</button>)}
           </div>
-          <button type="button" className="go wide" disabled={blocked} onClick={() => split(new Date(Date.now() + hours * HOUR).toISOString())}>동의 요청 보내기</button>
+          <button type="button" className="go wide" disabled={blocked} onClick={() => split(hours)}>동의 요청 보내기</button>
         </>
       )}
       {choice === 'host' && (

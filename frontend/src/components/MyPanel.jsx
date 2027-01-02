@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react'
 import { api } from '../api'
-import { SHIPPING_FEE } from '../config'
+import { REAL_POT, SHIPPING_FEE } from '../config'
 import { dateTime, won } from '../format'
 import { useAction } from '../hooks'
 import ItemPhoto from './ItemPhoto'
@@ -71,12 +71,12 @@ export default function MyPanel({ pot, reload }) {
 }
 
 // 3만 원이 안 돼서 총대가 배송비를 나누자고 했을 때 대답하는 곳입니다.
-function AskSplit({ pot, busy, run }) {
+export function AskSplit({ pot, busy, run }) {
   const share = (people) => won(Math.ceil(SHIPPING_FEE / people))
   return (
     <section className="say stack tight" aria-label="배송비 나누기">
       <h3>배송비 {won(SHIPPING_FEE)}을 나눌까요?</h3>
-      <p>3만 원이 안 돼서 배송비가 생겼어요. 지금 남은 {pot.memberCount}명이 모두 동의하면 <b>{share(pot.memberCount)}</b>을 더 내요.</p>
+      <p>3만 원이 안 돼서 배송비가 생겼어요. 지금 남은 {pot.memberCount}명이 모두 동의하면 <b>{share(pot.memberCount)}</b>을 더 내요.{REAL_POT && pot.memberCount > 1 && ` 총대가 상품을 담지 않았다면 ${share(pot.memberCount - 1)}이에요.`}</p>
       <small>빠지는 사람이 있으면 금액이 늘 수 있어요. {dateTime(pot.splitUntil)}까지 대답하지 않으면 팟에서 빠져요.</small>
       <button type="button" className="go wide" disabled={busy} onClick={() => run(() => api.splitConsent(pot.id, true), '배송비를 나누기로 했어요.')}>동의하기</button>
       <ConfirmButton disabled={busy} confirm="한 번 더 누르면 팟에서 빠져요" onConfirm={() => run(() => api.splitConsent(pot.id, false), '팟에서 빠졌어요. 상품값은 총대가 환불해 드려요.')}>빠지고 환불받기</ConfirmButton>

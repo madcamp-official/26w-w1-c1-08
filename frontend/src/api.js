@@ -1,7 +1,7 @@
 // 화면은 이 파일의 함수만 부릅니다. 회원과 팟 API의 주소와 값은 백엔드 코드(backend/src/routes)와 같습니다.
 import { REAL_ACCOUNT, REAL_POT, USE_MOCK } from './config'
 import { toZones } from './dorms'
-import { fromForm, toPot, toQuery } from './pots'
+import { fromForm, fromItem, manualNo, toOrder, toPot, toQuery } from './pots'
 
 const BASE = import.meta.env.VITE_API_BASE_URL || ''
 
@@ -77,6 +77,21 @@ async function me() {
 let dorms = null // 기숙사 목록은 거의 바뀌지 않아 한 번만 읽습니다.
 const loadDorms = () => (dorms ??= get('/api/dorms').catch((e) => { dorms = null; throw e }))
 
+// 다이소 상품의 이름, 가격, 사진을 캡처 서버에서 읽습니다. 번호를 찾지 못한 상품은 적은 이름과 가격 그대로 담습니다.
+async function lookup({ url, pdNo, name, price }) {
+  if (!url && !pdNo) {
+    const clean = name.trim().replace(/\s+/g, ' ')
+    const found = (await post('/api/products/match', { name: clean, price }).catch(() => null))?.product
+    return found ?? { pdNo: manualNo(clean, price), name: clean, price, imageUrl: null, isManual: true }
+  }
+  const link = url && URL.canParse(url) ? new URL(url) : null
+  const no = pdNo ?? (link && /(^|\.)daisomall\.co\.kr$/.test(link.hostname) ? link.searchParams.get('pdNo') : null)
+  if (!/^\d{1,20}$/.test(no)) throw new ApiError(400, 'INVALID_INPUT', '다이소몰 상품 링크나 상품 번호를 넣어 주세요.')
+  return name ? { pdNo: no, name: name.trim(), price, imageUrl: null, isManual: true } : post('/api/products/read-link', { pdNo: no })
+}
+
+const toComment = ({ nickname, isOwner, ...c }) => ({ ...c, user: { nickname }, isHost: isOwner })
+
 export const api = {
   // 회원
   // 가입은 세 단계입니다: 인증번호 보내기, 인증번호 확인(로그인 쿠키를 받음), 나머지 정보로 가입.
@@ -106,24 +121,24 @@ export const api = {
   },
   editPot: (id, { title, description, place }) => request('PATCH', `/api/pots/${id}`, { title, description, meetPlace: place }), // 총대만
   banks: async () => (await get('/api/banks')).banks, // [{ id, name }]
-  lookupProduct: (form) => post('/api/products/lookup', form), // { url }, { pdNo }, 번호를 모를 때 { name, price }
+  lookupProduct: (form) => (REAL_POT ? lookup(form) : post('/api/products/lookup', form)), // { url }, { pdNo }, 번호를 모를 때 { name, price }
   readCapture: (images, potId) => post('/api/products/capture', { images, potId }),
   readPage: (images) => post('/api/products/read-page', { images }), // 쇼핑몰 상품 화면 캡처: { product: { name, category, count, pieces, packs, price, shippingFee, photo } }. 못 읽은 값은 null
   stock: (pdNos) => post('/api/products/stock', { pdNos }), // 화면은 stock.js의 checkStock으로 부릅니다.
-  join: (id, form) => post(`/api/pots/${id}/${REAL_POT ? 'join' : 'members'}`, form), // 진짜 백엔드: 한 가지 상품은 { quantity, refundAccount }, 공동구매가 아니면 {}
-  setMyItems: (id, items) => request('PATCH', `/api/pots/${id}/members/me`, { items }), // 총대가 담은 상품을 통째로 바꿈: [{ pdNo, quantity }]. 비우면 내 몫이 빠집니다.
+  join: (id, form) => (REAL_POT ? post(`/api/pots/${id}/join`, { ...form, items: form.items?.map(fromItem) }) : post(`/api/pots/${id}/members`, form)), // 진짜 백엔드: 한 가지 상품은 { quantity, refundAccount }, 다이소는 { items, refundAccount }, 공동구매가 아니면 {}
+  setMyItems: (id, items) => (REAL_POT ? request('PUT', `/api/pots/${id}/members/me/items`, { items: items.map(fromItem) }) : request('PATCH', `/api/pots/${id}/members/me`, { items })), // 총대가 담은 상품을 통째로 바꿈: [{ pdNo, name, unitPrice, imageUrl, quantity }]. 비우면 내 몫이 빠집니다.
   receipt: (id, form) => post(`/api/pots/${id}/members/me/receipt`, REAL_POT ? { ...form, problem: form.problem?.toLowerCase() } : form), // 수령 확인: { received: true }, { received: false, problem }
   leave: (id) => request('DELETE', `/api/pots/${id}/${REAL_POT ? 'leave' : 'members/me'}`),
   paid: (id, depositorName) => post(`/api/pots/${id}/members/me/paid`, { depositorName }), // 진짜 백엔드의 입금 완료
-  reportPayment: (id, target) => post(`/api/pots/${id}/members/me/payment`, { target }),
+  reportPayment: (id, target) => (REAL_POT ? post(`/api/pots/${id}/members/me/shipping-paid`) : post(`/api/pots/${id}/members/me/payment`, { target })), // 진짜 백엔드에서는 배송비에만 씁니다. 상품값은 paid로 알립니다.
 
   // 총대
-  confirmPayment: (id, memberId, target) => post(`/api/pots/${id}/members/${memberId}/confirm`, { target }),
+  confirmPayment: (id, memberId, target) => post(`/api/pots/${id}/members/${memberId}/${REAL_POT && target === 'SHIPPING' ? 'shipping-confirm' : 'confirm'}`, { target }),
   reject: (id, memberId) => post(`/api/pots/${id}/members/${memberId}/reject`), // 신청 거절. 공동구매에서는 입금이 없다고 알려서 입금 전으로 되돌립니다.
   close: (id, form) => post(`/api/pots/${id}/close`, form), // 진짜 백엔드에서 남은 개수를 총대가 살 때 { buyRest: true }
-  soldOut: (id, form) => post(`/api/pots/${id}/sold-out`, form), // 품절 상품을 빼고 다시 모집: { items: [{ pdNo, left }] }
-  // 3만 원이 안 될 때 총대의 결정: { decision: 'split', splitDeadline }, { decision: 'host' }(총대가 냄)
-  shortfall: (id, form) => post(`/api/pots/${id}/shortfall`, form),
+  soldOut: (id, { items }) => post(`/api/pots/${id}/sold-out`, { items: REAL_POT ? items.map(({ pdNo, left }) => ({ key: pdNo, left })) : items }), // 품절 상품을 빼고 다시 모집: { items: [{ pdNo, left }] }
+  // 3만 원이 안 될 때 총대의 결정: { decision: 'split', splitHours }, { decision: 'host' }(총대가 냄)
+  shortfall: (id, { splitHours, ...form }) => post(`/api/pots/${id}/shortfall`, { ...form, ...(splitHours && (REAL_POT ? { splitHours } : { splitDeadline: new Date(Date.now() + splitHours * 3600000).toISOString() })) }),
   extend: (id, hours) => post(`/api/pots/${id}/extend`, { hours }), // 모집 기간을 hours시간 연장
   splitConsent: (id, agree) => post(`/api/pots/${id}/split-consent`, { agree }), // 참여자의 배송비 나누기 대답
   shipping: (id, form) => post(`/api/pots/${id}/shipping`, form), // 송장 입력과 수정: { courier, trackingNo }
@@ -131,11 +146,12 @@ export const api = {
   handOut: (id) => post(`/api/pots/${id}/handout`), // 총대가 물건을 나눠 줬다고 알림. 모두 받았다고 답하면 완료됩니다.
   next: (id, to) => (REAL_POT ? post(`/api/pots/${id}/advance`, { to }) : post(`/api/pots/${id}/next`)), // 진짜 백엔드의 to: 'shipping'(주문 완료), 'done'(팟 마치기)
   cancel: (id) => post(`/api/pots/${id}/cancel`),
-  order: (id) => get(`/api/pots/${id}/order`),
-  setCarted: (id, pdNo, carted) => request('PATCH', `/api/pots/${id}/order/${pdNo}`, { carted }),
+  order: async (id) => { const data = await get(`/api/pots/${id}/order`); return REAL_POT ? data.items.map(toOrder) : data },
+  setCarted: (id, pdNo, carted) => (REAL_POT ? request('PUT', `/api/pots/${id}/order/cart`, { key: pdNo, inCart: carted }) : request('PATCH', `/api/pots/${id}/order/${pdNo}`, { carted })),
   refunds: async (id) => { const data = await get(`/api/pots/${id}/refunds`); return REAL_POT ? data.refunds : data },
   refundSent: (id, refundId) => post(`/api/pots/${id}/refunds/${refundId}/sent`), // 진짜 백엔드: 총대가 보냄
   refundReceived: (id, refundId) => post(`/api/pots/${id}/refunds/${refundId}/received`), // 진짜 백엔드: 받은 사람이 확인
+  refundMissing: (id, refundId) => post(`/api/pots/${id}/refunds/${refundId}/missing`), // 진짜 백엔드: 받은 사람이 못 받았다고 알림. 환불하기 전으로 돌아가고 sentAt은 남습니다.
   markRefunded: (id, memberId) => post(`/api/pots/${id}/refunds/${memberId}`),
 
   // 알림
@@ -143,6 +159,6 @@ export const api = {
   readNotifications: (ids) => post('/api/notifications/read', ids ? { ids } : {}), // ids가 없으면 모두 읽음
 
   // 대화. visibility: 'public'(전체 대화), 'members'(팟원 대화). after보다 나중에 쓴 글만 받습니다.
-  comments: (id, visibility, after = 0) => get(`/api/pots/${id}/comments?${new URLSearchParams({ visibility, after })}`),
+  comments: async (id, visibility, after = 0) => { const data = await get(`/api/pots/${id}/comments?${new URLSearchParams({ visibility, after })}`); return REAL_POT ? data.comments.map(toComment) : data },
   comment: (id, form) => post(`/api/pots/${id}/comments`, form), // { visibility, body, parentId }
 }

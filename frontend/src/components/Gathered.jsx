@@ -14,7 +14,7 @@ export default function Gathered({ pot, reload }) {
   const { busy, run } = useAction(reload)
   const toast = useToast()
   const [onlyMine, setOnlyMine] = useState(false)
-  const [adding, setAdding] = useState(!pot.members.length) // 막 연 팟이면 바로 담을 수 있게 펼쳐 둡니다.
+  const [adding, setAdding] = useState(!pot.members.some((m) => m.items.length)) // 막 연 팟이면 바로 담을 수 있게 펼쳐 둡니다.
   const [checking, setChecking] = useState(false)
   const me = pot.me && !pot.me.left ? pot.me : null
   const canEdit = pot.stage === 'RECRUITING'
@@ -35,7 +35,7 @@ export default function Gathered({ pot, reload }) {
   const total = (key) => all.reduce((sum, r) => sum + r.unitPrice * r[key], 0)
 
   // 내 상품을 통째로 바꿔 저장합니다. 수량을 늘릴 때만 재고를 확인합니다.
-  const save = (items, message) => run(() => api.setMyItems(pot.id, items.map(({ pdNo, quantity }) => ({ pdNo, quantity }))), message)
+  const save = (items, message) => run(() => api.setMyItems(pot.id, items), message)
   const change = async (row, quantity) => {
     if (quantity > row.mine) {
       setChecking(true)
@@ -46,9 +46,9 @@ export default function Gathered({ pot, reload }) {
     return save(me.items.map((i) => (i.pdNo === row.pdNo ? { ...i, quantity } : i)).filter((i) => i.quantity))
   }
   const add = async (cart) => {
-    const items = new Map((me?.items ?? []).map((i) => [i.pdNo, i.quantity]))
-    for (const i of cart) items.set(i.pdNo, Math.min(99, (items.get(i.pdNo) ?? 0) + i.quantity))
-    const next = [...items].map(([pdNo, quantity]) => ({ pdNo, quantity }))
+    const items = new Map((me?.items ?? []).map((i) => [i.pdNo, i]))
+    for (const i of cart) items.set(i.pdNo, { ...i, quantity: Math.min(99, (items.get(i.pdNo)?.quantity ?? 0) + i.quantity) })
+    const next = [...items.values()]
     if (await (me ? save(next, '내 상품을 담았어요.') : run(() => api.join(pot.id, { items: next }), '내 상품을 담았어요.'))) setAdding(false)
   }
   const blocked = busy || checking
@@ -87,14 +87,14 @@ export default function Gathered({ pot, reload }) {
           </details>
           <p className="say">
             입금 확인된 금액 <b>{won(total('confirmed'))}</b>{total('waiting') > 0 && <>, 대기 중인 금액 <b>{won(total('waiting'))}</b></>}
-            {me && <><br />그중 내 상품 <b>{won(me.amount)}</b>{me.shippingShare > 0 && <>, 내가 낼 배송비 <b>{won(me.shippingShare)}</b></>}</>}
+            {me?.amount > 0 && <><br />그중 내 상품 <b>{won(me.amount)}</b>{me.shippingShare > 0 && <>, 내가 낼 배송비 <b>{won(me.shippingShare)}</b></>}</>}
             {['RECRUITING', 'DECIDING'].includes(pot.stage) && <><br /><small>아직 바뀔 수 있어요. 주문은 아래에서 모집을 마친 뒤에 해 주세요.</small></>}
           </p>
         </>
       ) : (
         <><h2>모인 상품</h2><p className="sub">아직 담긴 상품이 없어요.</p></>
       )}
-      {canEdit && (me || !pot.isFull) && <button type="button" className="wide" aria-expanded={adding} onClick={() => setAdding(!adding)}>{adding ? '그만 담기' : me ? '내 상품 더 담기' : '내 상품 담기'}</button>}
+      {canEdit && (me || !pot.isFull) && <button type="button" className="wide" aria-expanded={adding} onClick={() => setAdding(!adding)}>{adding ? '그만 담기' : me?.items.length ? '내 상품 더 담기' : '내 상품 담기'}</button>}
       {canEdit && adding && <AddMine busy={blocked} onAdd={add} />}
     </section>
   )

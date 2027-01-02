@@ -31,7 +31,7 @@ export default function TalkPanel({ pot }) {
           </div>
         ))}
       </div>
-      {pot.me && !inside && !pot.me.left && <small>입금이 확인되면 팟원 대화도 열려요.</small>}
+      {pot.me && !inside && !pot.me.left && <small>{pot.kind === 'BUY' ? '입금이 확인되면' : '참여가 확정되면'} 팟원 대화도 열려요.</small>}
     </section>
   )
 }

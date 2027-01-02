@@ -4,7 +4,9 @@ import { RETRY_HOURS } from '../config'
 import { dateTime, safeUrl, shopName, won } from '../format'
 import { useAction, useLoad } from '../hooks'
 import { Period } from './Extend'
-import { ExtendButton } from './HostPanel'
+import Gathered from './Gathered'
+import { CloseBuy, ExtendButton, freeIn, OrderOrSplit } from './HostPanel'
+import ItemPhoto from './ItemPhoto'
 import { HostReceipt } from './Receipt'
 import { ConfirmButton, CopyButton, Field, LoadError, Person } from './ui'
 
@@ -15,6 +17,7 @@ export default function ManagePanel({ pot, reload }) {
   const { busy, run } = action
   const { stage } = pot
   const buy = pot.kind === 'BUY'
+  const daiso = pot.buyType === 'DAISO'
   const late = stage === 'DECIDING' // 모집이 끝나 총대의 응답을 기다리는 중
   const open = late || stage === 'RECRUITING'
   const others = pot.members.filter((m) => m.user.id !== pot.host.id)
@@ -40,20 +43,22 @@ export default function ManagePanel({ pot, reload }) {
             <People people={others} empty="아직 신청한 사람이 없어요." line={(m) => <Request pot={pot} member={m} action={action} />} />
           </>
         )}
+        {daiso && stage === 'ORDERING' && <OrderOrSplit pot={pot} action={action} />}
+        {daiso && <Gathered pot={pot} reload={reload} />}
         <h2>총대 메뉴</h2>
         {pot.buyType === 'SINGLE' && mine && <p>내가 가질 수량은 <b>{mine.quantity}개</b>{mine.quantity > 0 && <>, 내 몫은 <b>{won(mine.quantity * pot.unitPrice)}</b></>}이에요.</p>}
         {late && <p><b>모집이 마감됐어요.</b> {!others.length && '아직 참여한 사람이 없어요. '}{dateTime(pot.decideUntil)}까지 진행하거나 기간을 연장하지 않으면 팟이 취소{buy && others.length > 0 ? '되고, 받은 돈을 환불해야 해요.' : '돼요.'}</p>}
         {open && <Period pot={pot} />}
-        {open && <Start pot={pot} others={others} late={late} action={action} />}
-        {late && <ExtendButton pot={pot} action={action} />}
-        {stage === 'ORDERING' && (
+        {open && (daiso ? <CloseBuy pot={pot} action={action} /> : <Start pot={pot} others={others} late={late} action={action} />)}
+        {late && !daiso && <ExtendButton pot={pot} action={action} />}
+        {stage === 'ORDERING' && !daiso && (
           <>
             <p><b>이제 상품을 주문해 주세요.</b> 결제 금액이 {won(pot.itemPrice + pot.shippingFee)}인지 확인하고, 주문한 뒤 아래 버튼을 눌러 주세요.</p>
             {safeUrl(pot.link) && <a className="btn wide" href={safeUrl(pot.link)} target="_blank" rel="noopener noreferrer">{shopName(pot.link)}에서 상품 열기</a>}
             <button type="button" className="go wide" disabled={busy} onClick={() => run(() => api.next(pot.id, 'shipping'), '주문 완료로 바꿨어요.')}>주문 완료했어요</button>
-            <small>주문 완료를 누르면 팟을 취소할 수 없어요.</small>
           </>
         )}
+        {stage === 'ORDERING' && <small>주문 완료를 누르면 팟을 취소할 수 없어요.</small>}
         {buy && ['SHIPPING', 'DONE'].includes(stage) && <HostReceipt pot={pot} action={action} />}
         {stage === 'ONGOING' && (
           <>
@@ -71,15 +76,24 @@ export default function ManagePanel({ pot, reload }) {
 
 const People = ({ people, empty, line }) => (people.length ? <div>{people.map((m) => <div className="li" key={m.id}>{line(m)}</div>)}</div> : <p className="sub">{empty}</p>)
 
+// 입금 확인 목록의 이름표: [글자, 색]
+function stateOf(m) {
+  if (m.status !== 'confirmed') return [m.depositorName ? '다시 입금하는 중' : '입금하는 중', '']
+  if (m.shippingStatus === 'UNPAID') return ['배송비 입금 전', '']
+  if (m.splitConsent && !m.shippingStatus) return m.splitConsent === 'AGREED' ? ['배송비 동의함', 'ok'] : ['배송비 대답 전', '']
+  return ['확인됨', 'ok']
+}
+
 function Payment({ pot, member: m, action: { busy, run } }) {
   const [asking, setAsking] = useState(false) // '입금 안 됨'을 눌러 한 번 더 묻는 중
-  const amount = won(m.quantity * pot.unitPrice)
+  const amount = won(m.amount)
+  const shipping = m.shippingStatus !== null // 배송비를 나눈 뒤에는 배송비 입금을 확인합니다.
   const reject = async () => {
     if (await run(() => api.reject(pot.id, m.id), `${m.user.nickname} 님을 입금 전으로 되돌렸어요.`)) setAsking(false)
   }
   return (
     <>
-      <span><Person name={m.user.nickname} />{m.quantity > 0 && <small>{amount} · {m.quantity}개</small>}{m.depositorName && <><br /><small>입금자 <b>{m.depositorName}</b></small></>}</span>
+      <span><Person name={m.user.nickname} />{m.amount > 0 && <small>{amount}{m.quantity > 0 && ` · ${m.quantity}개`}{shipping && ` + 배송비 ${won(m.shippingShare)}`}</small>}{m.depositorName && <><br /><small>입금자 <b>{m.depositorName}</b></small></>}</span>
       {m.status === 'paid'
         ? !asking && (
           <span className="row">
@@ -87,7 +101,15 @@ function Payment({ pot, member: m, action: { busy, run } }) {
             <button type="button" className="go" disabled={busy} onClick={() => run(() => api.confirmPayment(pot.id, m.id), `${m.user.nickname} 님의 입금을 확인했어요.`)}>입금 확인</button>
           </span>
         )
-        : <span className={`tag ${m.status === 'confirmed' ? 'ok' : ''}`}>{m.status === 'confirmed' ? '확인됨' : m.depositorName ? '다시 입금하는 중' : '입금하는 중'}</span>}
+        : m.shippingStatus === 'REPORTED'
+          ? <button type="button" className="go" disabled={busy} onClick={() => run(() => api.confirmPayment(pot.id, m.id, 'SHIPPING'), `${m.user.nickname} 님의 배송비를 확인했어요.`)}>배송비 확인</button>
+          : <span className={`tag ${stateOf(m)[1]}`}>{stateOf(m)[0]}</span>}
+      {m.items.length > 0 && (
+        <details>
+          <summary>담은 상품 보기</summary>
+          <ul>{m.items.map((i) => <li className="item" key={i.pdNo}><ItemPhoto src={i.imageUrl} /><span>{i.name} <b>{i.quantity}개</b></span></li>)}</ul>
+        </details>
+      )}
       {m.status === 'paid' && asking && (
         <div className="say stack tight ask" role="group" aria-label="입금 안 됨 확인">
           <p><b>통장에 입금이 없는지 확인하셨나요?</b></p>
@@ -119,7 +141,6 @@ function Request({ pot, member: m, action: { busy, run } }) {
 // 모집을 끝내고 다음 단계로 넘어가는 버튼
 function Start({ pot, others, late, action: { busy, run } }) {
   const count = (status) => others.filter((m) => m.status === status).length
-  if (pot.buyType === 'DAISO') return <p className="sub">다이소 팟은 상품 담기와 주문 기능을 준비하고 있어서 아직 진행할 수 없어요.</p>
   if (pot.kind !== 'BUY') {
     const asking = count('requested')
     return (
@@ -132,13 +153,12 @@ function Start({ pot, others, late, action: { busy, run } }) {
   const rest = pot.goalQuantity - pot.seats.confirmed
   const waiting = count('paid') > 0
   const paying = count('holding')
-  const freeIn = Math.max(1, ...others.filter((m) => m.status === 'holding').map((m) => Math.ceil((new Date(m.heldUntil) - Date.now()) / 60000))) // 맡아 둔 자리가 모두 풀릴 때까지 남은 분
   const blocked = busy || waiting || paying > 0
   const label = late ? '주문하기' : '모집 마감하고 주문하기'
   return (
     <>
       {waiting && <p className="sub">입금 확인을 기다리는 사람이 있어요. 먼저 확인해 주세요.</p>}
-      {paying > 0 && <p className="sub">{paying}명이 입금하는 중이에요. 길어도 {freeIn}분 뒤에는 마감할 수 있어요.</p>}
+      {paying > 0 && <p className="sub">{paying}명이 입금하는 중이에요. 길어도 {freeIn(others)}분 뒤에는 마감할 수 있어요.</p>}
       {rest > 0 && <p className="sub">아직 {rest}개가 남았어요. 지금 마감하면 남은 {rest}개({won(rest * pot.unitPrice)})는 총대가 사야 해요.</p>}
       {rest > 0
         ? <ConfirmButton key="rest" className="go wide" disabled={blocked} confirm={`한 번 더 누르면 남은 ${rest}개를 내가 사요`} onConfirm={() => run(() => api.close(pot.id, { buyRest: true }), '주문을 시작해요.')}>{label}</ConfirmButton>
@@ -146,6 +166,8 @@ function Start({ pot, others, late, action: { busy, run } }) {
     </>
   )
 }
+
+const missing = (r) => r.status === 'pending' && Boolean(r.sentAt) // 환불 완료를 눌렀지만 상대가 못 받았다고 알린 환불
 
 // 보낼 환불 목록. hideEmpty: 진행 중인 팟에서는 환불받고 빠진 사람이 있을 때만 보입니다.
 function Refunds({ pot, hideEmpty, onDone }) {
@@ -164,7 +186,7 @@ function Refunds({ pot, hideEmpty, onDone }) {
           <div className="li" key={r.id}>
             <span>
               <Person name={r.nickname} /><b>{won(r.amount)}</b>
-              {r.depositorName && <><br /><small>입금자 {r.depositorName}{!r.depositConfirmed && ', 입금 확인 전에 빠졌거나 취소됐어요'}</small></>}
+              {r.depositorName && <><br /><small>입금자 {r.depositorName}{!r.depositConfirmed && ', 총대가 아직 확인하지 않은 돈이 있어요'}</small></>}
               {r.account && <><br /><small>{r.account.bankName} {r.account.number} {r.account.holder}</small></>}
             </span>
             <span className="stack tight">
@@ -173,6 +195,12 @@ function Refunds({ pot, hideEmpty, onDone }) {
                 ? <ConfirmButton className="go" disabled={busy} confirm="정말 보냈어요" onConfirm={() => run(() => api.refundSent(pot.id, r.id), '환불했다고 알렸어요.')}>환불 완료</ConfirmButton>
                 : <span className={`tag ${r.status === 'received' ? 'ok' : ''}`}>{r.status === 'received' ? '받았어요' : '상대 확인 대기'}</span>}
             </span>
+            {missing(r) && (
+              <div className="say stack tight ask" role="status">
+                <p><b>환불을 못 받았다고 해요.</b></p>
+                <p className="sub">통장에서 보낸 내역과 계좌를 확인해 주세요. 안 보냈다면 보내고, 이미 보냈다면 그 사람과 이야기한 뒤 환불 완료를 다시 눌러 주세요.</p>
+              </div>
+            )}
           </div>
         ))}
       </div>

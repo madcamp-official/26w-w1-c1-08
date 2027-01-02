@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'react'
 import { api } from '../api'
-import { FREE_SHIPPING, HOLD_MINUTES } from '../config'
+import { FREE_SHIPPING } from '../config'
 import { dateTime, safeUrl, shopName, won } from '../format'
 import { useAction, useLoad } from '../hooks'
 import { checkStock } from '../stock'
@@ -98,13 +98,16 @@ export function ExtendButton({ pot, action }) {
   )
 }
 
-function CloseBuy({ pot, action }) {
+// 맡아 둔 자리가 모두 풀릴 때까지 남은 분
+export const freeIn = (members) => Math.max(1, ...members.filter((m) => m.paymentStatus === 'UNPAID').map((m) => Math.ceil((new Date(m.heldUntil ?? m.holdUntil) - Date.now()) / 60000)))
+
+export function CloseBuy({ pot, action }) {
   const { busy, run } = action
   const toast = useToast()
   const [checking, setChecking] = useState(false)
   const [stopped, setStopped] = useState(null) // 살 수 없는 상품이 있어 멈췄을 때 { problems, go }
   const [choosing, setChoosing] = useState(false)
-  const confirmed = pot.members.filter((m) => m.paymentStatus === 'CONFIRMED')
+  const confirmed = pot.members.filter((m) => m.paymentStatus === 'CONFIRMED' && m.amount > 0) // 진짜 백엔드에는 아직 담지 않은 총대도 들어 있습니다.
   const waiting = pot.members.some((m) => m.paymentStatus === 'REPORTED')
   const paying = pot.members.filter((m) => m.paymentStatus === 'UNPAID').length
   const amount = confirmed.reduce((sum, m) => sum + m.amount, 0)
@@ -147,13 +150,14 @@ function CloseBuy({ pot, action }) {
     if (await run(() => api.soldOut(pot.id, { items }), '품절 상품을 빼고 다시 모집해요.')) setStopped(null)
   }
   const close = (note = '') => run(() => api.close(pot.id), `${late ? '주문을 시작해요.' : '모집을 마감했어요.'}${note}`)
-  const split = (splitDeadline) => check((note = '') => run(() => api.shortfall(pot.id, { decision: 'split', splitDeadline }), `배송비를 나눌지 물어봤어요.${note}`))
+  const split = (splitHours) => check((note = '') => run(() => api.shortfall(pot.id, { decision: 'split', splitHours }), `배송비를 나눌지 물어봤어요.${note}`))
   const unsold = pot.buyType === 'SINGLE' ? pot.goalQuantity - confirmed.reduce((sum, m) => sum + m.quantity, 0) : 0 // 아직 안 팔린 개수
   const blocked = busy || checking || waiting || paying > 0 || !confirmed.length
   return (
     <>
       {waiting && <p className="sub">입금 확인을 기다리는 사람이 있어요. 먼저 확인해 주세요.</p>}
-      {paying > 0 && <p className="sub">{paying}명이 입금하는 중이에요. 길어도 {HOLD_MINUTES}분 뒤에는 마감할 수 있어요.</p>}
+      {paying > 0 && <p className="sub">{paying}명이 입금하는 중이에요. 길어도 {freeIn(pot.members)}분 뒤에는 마감할 수 있어요.</p>}
+      {!confirmed.length && pot.buyType === 'DAISO' && <p className="sub">{late ? '담긴 상품이 없어 주문할 수 없어요.' : '상품이 담기고 입금이 확인되면 마감할 수 있어요.'}</p>}
       {short && (late || choosing) && <Shortfall pot={pot} amount={amount} people={confirmed.length} hostPays={() => check((note = '') => run(() => api.shortfall(pot.id, { decision: 'host' }), `배송비를 내고 주문을 시작해요.${note}`))} blocked={blocked} action={action} split={split} />}
       {checking && <p role="status" className="loading">재고를 확인하는 중이에요.</p>}
       {stopped && (
@@ -176,7 +180,7 @@ function CloseBuy({ pot, action }) {
 }
 
 // 배송비를 나눌지 묻고, 동의한 사람의 배송비를 받는 동안 총대에게 보입니다. 끝나면 주문 목록이 나옵니다.
-function OrderOrSplit({ pot, action }) {
+export function OrderOrSplit({ pot, action }) {
   const [early, setEarly] = useState(false)
   const others = pot.members.filter((m) => m.user.id !== pot.host.id)
   if (pot.splitUntil) {
@@ -229,7 +233,7 @@ function Order({ pot, action }) {
         ? <>결제 화면의 상품 금액이 <b>{won(got)}</b>인지 확인해 주세요.</>
         : <>결제 금액이 <b>{won(cost)}</b>인지 확인해 주세요.<br /><small>상품 {won(pot.itemPrice)}, 배송비 {won(pot.shippingFee)}. 모인 금액은 {won(got)}이에요.</small></>}</div>
       {!daiso && <div>{rows.map((r) => <OrderRow key="single" row={r} />)}</div>}
-      <button type="button" className="go wide" disabled={action.busy} onClick={() => action.run(() => api.next(pot.id), '주문 완료로 바꿨어요.')}>주문 완료했어요</button>
+      <button type="button" className="go wide" disabled={action.busy} onClick={() => action.run(() => api.next(pot.id, 'shipping'), '주문 완료로 바꿨어요.')}>주문 완료했어요</button>
       {daiso && <button type="button" className="wide" disabled={action.busy} onClick={() => go('CHECK')}>이전으로</button>}
     </>
   )
@@ -253,7 +257,7 @@ function FillCart({ pot, rows, mark, action, title, onDone }) {
         <div className="say stack">
           <div className="item"><ItemPhoto src={left[0].imageUrl} /><div><h3>{left[0].name}</h3><b className="big">{left[0].quantity}개</b> <span className="sub">{won(left[0].amount)}</span></div></div>
           <div className="two">
-            {left[0].pdNo.startsWith('c')
+            {!/^\d+$/.test(left[0].pdNo)
               ? <CopyButton text={left[0].name}>이름 복사</CopyButton> // 캡처로 담은 상품은 번호가 없어 이름으로 찾습니다.
               : <a className="btn" href={daisoUrl(left[0].pdNo)} target="_blank" rel="noopener noreferrer">다이소몰에서 열기</a>}
             <button type="button" className="go" disabled={mark.busy} onClick={() => setCarted(left[0], true)}>담았어요</button>

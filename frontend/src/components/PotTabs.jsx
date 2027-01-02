@@ -32,14 +32,16 @@ function tabsOf(pot, blocked) {
   ].filter(Boolean)
 }
 
-// 진짜 백엔드를 쓸 때의 탭입니다. 대화 기능이 생기면 talk를 더합니다.
+// 진짜 백엔드를 쓸 때의 탭입니다.
 function realTabs({ isHost, me, stage, members, receiveUntil }, blocked, buy, over) {
+  const mustPay = me && !me.left && !over && (me.status === 'holding' || me.splitConsent === 'PENDING' || me.shippingStatus === 'UNPAID')
   const count = (status) => members.filter((m) => m.status === status).length
   return [
     { key: 'info', name: '정보' },
     isHost && !over && { key: 'work', name: '진행', badge: stage === 'DECIDING' ? '!' : stage === 'SHIPPING' ? members.filter((m) => m.receipt === 'PROBLEM').length : count('requested') },
-    isHost && buy && stage !== 'DONE' && { key: 'pay', name: over ? '환불' : '입금', badge: !over && count('paid') },
-    !isHost && (me || (stage === 'RECRUITING' && !blocked)) && { key: 'mine', name: me && over && buy ? '환불' : me ? '내 참여' : '참여하기', badge: ((me?.status === 'holding' && !over) || (me?.status === 'confirmed' && stage === 'SHIPPING' && receiveUntil && !me.receipt)) && '!' },
+    isHost && buy && stage !== 'DONE' && { key: 'pay', name: over ? '환불' : '입금', badge: !over && count('paid') + members.filter((m) => m.shippingStatus === 'REPORTED').length },
+    !isHost && (me || (stage === 'RECRUITING' && !blocked)) && { key: 'mine', name: me && over && buy ? '환불' : me ? '내 참여' : '참여하기', badge: (mustPay || (me?.status === 'confirmed' && stage === 'SHIPPING' && receiveUntil && !me.receipt)) && '!' },
+    { key: 'talk', name: '대화' },
   ].filter(Boolean)
 }
 

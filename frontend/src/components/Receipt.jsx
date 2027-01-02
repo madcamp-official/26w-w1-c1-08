@@ -1,11 +1,9 @@
 import { useState } from 'react'
 import { api } from '../api'
-import { REAL_POT, RECEIPT_PROBLEMS, RECEIVE_HOURS } from '../config'
+import { RECEIPT_PROBLEMS, RECEIVE_HOURS } from '../config'
 import { dateTime } from '../format'
 import { useAction } from '../hooks'
 import { ConfirmButton, Person } from './ui'
-
-const TALK = REAL_POT ? '' : '팟원 대화에서 ' // 진짜 백엔드에 대화 기능이 생기면 지웁니다.
 
 // 참여자가 물건을 받았는지 답합니다. 총대가 나눠 줬다고 누르기 전에 먼저 받았을 수도 있습니다.
 export function MyReceipt({ pot, reload }) {
@@ -18,7 +16,7 @@ export function MyReceipt({ pot, reload }) {
     return (
       <section className="box soft" aria-label="수령 확인">
         <h2>{receipt === 'AUTO' ? '받은 것으로 처리됐어요' : '물건을 받았어요'}</h2>
-        <p>{pot.stage === 'DONE' ? (receipt === 'AUTO' ? `시간 안에 답하지 않아 자동으로 처리됐어요. 문제가 있으면 ${REAL_POT ? '총대에게 직접 알려' : '팟원 대화에 남겨'} 주세요.` : '모두 받아서 팟이 끝났어요.') : '다른 팟원도 모두 받으면 팟이 끝나요.'}</p>
+        <p>{pot.stage === 'DONE' ? (receipt === 'AUTO' ? `시간 안에 답하지 않아 자동으로 처리됐어요. 문제가 있으면 팟원 대화에 남겨 주세요.` : '모두 받아서 팟이 끝났어요.') : '다른 팟원도 모두 받으면 팟이 끝나요.'}</p>
       </section>
     )
   }
@@ -28,7 +26,7 @@ export function MyReceipt({ pot, reload }) {
     <section className={`box ${handed ? 'soft' : ''}`} aria-label="수령 확인">
       <h2>{receipt === 'PROBLEM' ? '총대에게 문제를 알렸어요' : '물건을 받았나요?'}</h2>
       {receipt === 'PROBLEM'
-        ? <p><b>{RECEIPT_PROBLEMS[receiptProblem]}</b> {TALK}총대와 이야기하고, 해결되면 아래를 눌러 주세요. 그때까지 팟은 끝나지 않아요.</p>
+        ? <p><b>{RECEIPT_PROBLEMS[receiptProblem]}</b> 팟원 대화에서 총대와 이야기하고, 해결되면 아래를 눌러 주세요. 그때까지 팟은 끝나지 않아요.</p>
         : handed
           ? <p>총대가 물건을 나눠 줬다고 했어요. 담은 상품이 맞는지 보고 답해 주세요. <small>{dateTime(pot.receiveUntil)}까지 답하지 않으면 받은 것으로 처리돼요.</small></p>
           : <p className="sub">총대에게 이미 받았다면 눌러 주세요. 아직이면 기다리면 돼요.</p>}
@@ -57,7 +55,7 @@ export function HostReceipt({ pot, action: { busy, run } }) {
     <section className="stack tight" aria-label="수령 확인">
       {others.length > 0 && <h2>수령 확인 {got}/{others.length}</h2>}
       {!done && handed && (problem
-        ? <p className="say"><b>문제가 있다고 한 사람이 있어요.</b> {REAL_POT ? '직접 만나 ' : TALK}이야기하고, 그 사람이 받았다고 답하면 팟이 끝나요.</p>
+        ? <p className="say"><b>문제가 있다고 한 사람이 있어요.</b> 팟원 대화에서 이야기하고, 그 사람이 받았다고 답하면 팟이 끝나요.</p>
         : <p className="sub">모두 받았다고 답하면 팟이 끝나요. {dateTime(pot.receiveUntil)}까지 답이 없으면 받은 것으로 처리해요.</p>)}
       {(handed || got > 0) && (
         <div>

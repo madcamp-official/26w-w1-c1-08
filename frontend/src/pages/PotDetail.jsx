@@ -37,7 +37,7 @@ export default function PotDetail() {
   return (
     <div className="main cols" data-tab={tab}>
       {tab !== 'info' && <p className="pot-mini"><b>{pot.title}</b><StageTag pot={pot} /></p>}
-      <PotInfo pot={pot} onJoin={(!pot.me || pot.me.status === 'rejected') && pot.stage === 'RECRUITING' && !pot.isFull && !blocked ? () => open(daisoHost ? 'work' : 'mine') : null}>{!wide && <Notice notice={notice} />}</PotInfo>
+      <PotInfo pot={pot} onJoin={(!pot.me || pot.me.status === 'rejected' || (daisoHost && !pot.me.items.length)) && pot.stage === 'RECRUITING' && !pot.isFull && !blocked ? () => open(daisoHost ? 'work' : 'mine') : null}>{!wide && <Notice notice={notice} />}</PotInfo>
       <div className="stack side">
         {wide && <Notice notice={notice} />}
         {REAL_POT && pot.isHost && <ManagePanel key={`manage-${key}`} pot={pot} reload={reload} />}
@@ -50,7 +50,7 @@ export default function PotDetail() {
           {(!pot.me || pot.me.left) && !blocked && !daisoHost && <JoinPanel key={`join-${key}`} pot={pot} reload={reload} />}
         </div>}
       </div>
-      {!REAL_POT && <div className="stack talk" data-in="talk"><TalkPanel key={`talk-${key}`} pot={pot} /></div>}
+      <div className="stack talk" data-in="talk"><TalkPanel key={`talk-${key}`} pot={pot} /></div>
       <PotTabs tabs={tabs} tab={tab} open={open} />
     </div>
   )

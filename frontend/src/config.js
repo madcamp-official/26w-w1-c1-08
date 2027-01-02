@@ -2,7 +2,7 @@
 export const SERVICE_NAME = '모아방!' // 바꾸면 index.html의 title도 함께 바꿉니다.
 export const USE_MOCK = import.meta.env.VITE_USE_MOCK === 'true'
 export const REAL_ACCOUNT = !USE_MOCK || import.meta.env.VITE_ACCOUNT_API === 'true' // 가입, 로그인, 내 정보를 진짜 백엔드로 보냅니다.
-export const REAL_POT = !USE_MOCK // 팟을 진짜 백엔드에 저장합니다. 다이소 상품 담기, 배송 상태 자동 확인, 대화, 알림은 백엔드에 생길 때까지 화면에서 숨깁니다.
+export const REAL_POT = !USE_MOCK // 팟을 진짜 백엔드에 저장합니다. 배송 상태 자동 확인과 알림은 백엔드에 생길 때까지 화면에서 숨깁니다.
 
 export const SAMPLE_CAPTURE = USE_MOCK && import.meta.env.VITE_CAPTURE_API !== 'true' // 캡처를 AI 대신 예시로 채움
 
